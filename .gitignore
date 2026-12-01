@@ -10,5 +10,11 @@ bookings*.csv
 # Skill test results
 .claude/skills/paalhu-bookings-workspace/
 
-# Local settings: port and, later, the session secret.
+# Local settings: port, database file and the JWT secret. .env.example (fake values) is committed instead.
 .env
+
+# The SQLite database is rebuilt with `npm run db:reset`: never committed.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PAALHU: Practice 2 plan</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  :root { --ink: #2a1a12; --muted: #6b5a50; --brand: #4b1f0f; --gold: #d4a017; --paper: #fff; --soft: #FFF5E6; --line: #e6d8c6;
+          --done: #2f7a3d; --change: #a86b00; --missing: #b03a2e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 10pt/1.45 "Segoe UI", Arial, sans-serif; }
+  h1 { font: 700 22pt/1.15 Georgia, serif; color: var(--brand); margin: 0 0 4px; }
+  h2 { font: 700 14pt/1.2 Georgia, serif; color: var(--brand); margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--gold); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 16px 0 6px; color: var(--brand); break-after: avoid; }
+  p { margin: 6px 0; }
+  .sub { color: var(--muted); margin-bottom: 14px; }
+  code { font: 8.6pt Consolas, "Courier New", monospace; background: #f6efe6; padding: 0 3px; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9pt; }
+  th { text-align: left; background: var(--brand); color: #fff; padding: 5px 7px; font-weight: 600; }
+  td { padding: 5px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr { break-inside: avoid; }
+  tr:nth-child(even) td { background: #fdfaf5; }
+  .box { background: var(--soft); border-left: 4px solid var(--gold); padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 1px 6px; border-radius: 9px; color: #fff; white-space: nowrap; }
+  .done { background: var(--done); } .change { background: var(--change); } .missing { background: var(--missing); }
+  .step { break-inside: avoid; margin: 0 0 12px; }
+  .step table { margin: 4px 0 0; }
+  .step td:first-child { width: 22%; font-weight: 600; color: var(--brand); }
+  ul, ol { margin: 4px 0 8px; padding-left: 18px; } li { margin: 2px 0; }
+  .check { break-inside: avoid; }
+  .check li { list-style: none; margin-left: -14px; }
+  .check li::before { content: "☐ "; color: var(--brand); }
+</style>
+</head>
+<body>
+
+<h1>PAALHU: Practice 2 plan</h1>
+<div class="sub">Web Application Programming (G247) · Hugo Mateos, Pablo Cuenllas, Álvaro Morillo · updated 1 December 2026 · Repository: <code>github.com/hugomateos1/PAALHU</code> (branch <code>main</code>)</div>
+
+<div class="box">Practice 2 takes the Practice 1 app three steps further: the in-memory store becomes a <b>SQLite database</b> (Part A), the API gets <b>sign-up, login and protected routes</b> (Part B), and <code>public/</code> becomes a <b>React app</b> in <code>client/</code> (Part C). Part D is a 5–6 page report on how we worked with AI, graded on the <b>process</b>: prompts, iterations, what we kept, changed or rejected, with evidence. This document lists what is done, what each piece is for, and what is left, in order.</div>
+
+<h2>1. Where we are</h2>
+<table>
+  <tr><th>Step</th><th>What</th><th>Status</th></tr>
+  <tr><td>0</td><td>Understanding Practice 1 with the AI: architecture, request flow, navigation; gap analysis against the Practice 2 brief</td><td><span class="tag done">Done</span></td></tr>
+  <tr><td>1</td><td>Setup: libraries, <code>.env</code> / <code>.env.example</code>, database files ignored, start script</td><td><span class="tag done">Done</span></td></tr>
+  <tr><td>2</td><td>Part A: SQLite database (migrations, seed, connection, models), controllers switched to models</td><td><span class="tag change">Prompt drafted</span></td></tr>
+  <tr><td>3</td><td>Part B: users, sign-up, login, auth middleware, PATCH on reservations</td><td><span class="tag missing">To do</span></td></tr>
+  <tr><td>4</td><td>Part C: React app in <code>client/</code>, then remove <code>public/</code></td><td><span class="tag missing">To do</span></td></tr>
+  <tr><td>5</td><td>Part D: AI report <code>AI/ai-report-p2.docx</code></td><td><span class="tag change">Draft started</span></td></tr>
+</table>
+
+<h2>2. Work already done, and what it is for</h2>
+<table>
+  <tr><th>What</th><th>Where</th><th>What it is useful for</th></tr>
+  <tr><td>Installed <code>better-sqlite3</code>, <code>bcrypt</code>, <code>jsonwebtoken</code>; tested that both native libraries load (npm 11 had skipped bcrypt's install script)</td><td><code>package.json</code>, <code>package-lock.json</code></td><td>The brief's stack: SQLite driver for Part A, password hashing and login tokens for Part B. Anyone who clones the repo gets them with <code>npm install</code>.</td></tr>
+  <tr><td><code>npm start</code> now runs <code>node --env-file=.env src/server.js</code></td><td><code>package.json</code></td><td>The exact flag the brief asks for. Settings and secrets come from <code>.env</code>, never from the code. The server no longer starts without a <code>.env</code>: copy <code>.env.example</code> first.</td></tr>
+  <tr><td><code>.env.example</code> with fake values (<code>PORT</code>, <code>DATABASE_FILE</code>, <code>JWT_SECRET=change-me</code>)</td><td><code>.env.example</code> (committed)</td><td>Tells a new reader which variables exist without revealing the real ones.</td></tr>
+  <tr><td>Real <code>DATABASE_FILE</code> and a random 96-character <code>JWT_SECRET</code></td><td><code>.env</code> (local only, ignored)</td><td>The secret that will sign login tokens. Each of you needs your own <code>.env</code>: it is never pushed.</td></tr>
+  <tr><td><code>*.db</code>, <code>*.db-journal</code>, <code>*.db-wal</code>, <code>*.db-shm</code> ignored</td><td><code>.gitignore</code></td><td>The database is rebuilt with <code>npm run db:reset</code> and never committed. Added <b>before</b> the database exists, as the brief asks.</td></tr>
+  <tr><td>Part A prompt, written to the brief's five criteria with our real resource rules (checked against the validators)</td><td><code>AI/prompts/p2-01-schema-prompt.md</code></td><td>The first prompt that must be quoted in full in the report. Ready to review, edit and send.</td></tr>
+  <tr><td>Working draft of the AI report: the four sections, evidence checklist, iteration log, AI-use table, decision log, conclusion notes</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Filled in after every step, so the final report is a conversion and an edit, not a rewrite from memory.</td></tr>
+  <tr><td>First evidence screenshots (E3, E4)</td><td><code>AI/evidence/</code></td><td>The brief requires evidence for every claim in the report.</td></tr>
+  <tr><td>This plan</td><td><code>docs/PAALHU-practice2-plan.pdf</code></td><td>One shared picture for the three of us of what is done and what is next.</td></tr>
+</table>
+
+<h3>Decisions taken</h3>
+<table>
+  <tr><th>Decision</th><th>Why</th></tr>
+  <tr><td>New <code>categories</code> table; <code>dishes.category</code> → categories, ON DELETE RESTRICT</td><td>A category with dishes cannot disappear; the category <code>&lt;select&gt;</code> comes from the API</td></tr>
+  <tr><td><code>reservations.tableId</code> → tables, SET NULL · <code>reservations.userId</code>, <code>orders.userId</code> → users, SET NULL</td><td>Removing a table or an account must not erase bookings or orders</td></tr>
+  <tr><td>New <code>order_items</code>: orderId → orders CASCADE, dishId → dishes RESTRICT</td><td>An order really contains dishes; an ordered dish cannot be deleted (mark it unavailable)</td></tr>
+  <tr><td><code>reviews.userId</code> → users, CASCADE</td><td>An account's reviews go with it</td></tr>
+  <tr><td><code>UNIQUE</code> on <code>tables.code</code> and <code>customers.email</code>; a duplicate answers <b>409</b></td><td>Two tables called M7 or two customers with the same email make no sense</td></tr>
+  <tr><td>Staff accounts = the three of us (seeded). Customer accounts are <b>optional</b>: sign-up always creates a <code>customer</code></td><td>Booking and the menu keep working without login; the brief's sign-up form still exists</td></tr>
+  <tr><td>A signed-in customer sees, changes (<code>PATCH</code>) and cancels <b>only their own</b> bookings; anyone else's → 403</td><td>The brief's owner rule, and a real use for PATCH when a booking's time changes</td></tr>
+  <tr><td>The chatbot is left as it is (disabled, own booking register)</td><td>Out of scope for Practice 2</td></tr>
+</table>
+
+<h2>3. Pending work, in order</h2>
+
+<div class="step">
+<h3>Step 2 · Part A: SQLite database</h3>
+<table>
+  <tr><td>2.1 Prompt</td><td>Review <code>AI/prompts/p2-01-schema-prompt.md</code>, send it in a <b>new, shareable</b> conversation, save the link. Iteration 1 of the log.</td></tr>
+  <tr><td>2.2 Check the answer</td><td>Against the SQL lab checklist: every resource has a table, no invented columns, every relationship is a foreign key with our ON DELETE, every value a <code>?</code>. Log each problem, how we found it, and what we asked next.</td></tr>
+  <tr><td>2.3 Files</td><td><code>migrations/001_init.sql</code>, <code>migrations/002_users.sql</code>, <code>seed.sql</code> (current demo data + 3 staff and 1 demo customer, bcrypt hashes), <code>src/db/connection.js</code> (foreign_keys on), <code>src/db/migrate.js</code>, <code>src/models/index.js</code>, one <code>&lt;resource&gt;Model.js</code> each + <code>usersModel.js</code></td></tr>
+  <tr><td>2.4 Scripts</td><td><code>npm run db:migrate</code>, <code>npm run db:reset</code> (must work on a clean clone)</td></tr>
+  <tr><td>2.5 Controllers</td><td>Switch every controller from <code>store</code> to its model, one resource at a time; dish filter and <code>/stats</code> in SQL (<code>WHERE … LIKE ?</code>, <code>GROUP BY</code>, <code>COUNT</code>); 409 on a <code>UNIQUE</code> clash; <code>GET /api/categories</code>. Then delete <code>src/data/store.js</code>.</td></tr>
+  <tr><td>Done when</td><td>The Postman collection passes against the database; data survives a restart; README updated (run steps, <code>.env</code>, <code>db:reset</code>).</td></tr>
+  <tr><td>Improves</td><td>Data is no longer lost on restart; the database rejects bad data even if a validator misses it; relationships are real; filters scale.</td></tr>
+</table>
+</div>
+
+<div class="step">
+<h3>Step 3 · Part B: authentication</h3>
+<table>
+  <tr><td>3.1 Explore with AI</td><td>JWT vs session cookie, where React keeps the token, bcrypt cost, 401 vs 403. Record proposals and our choice (report section 3.2).</td></tr>
+  <tr><td>3.2 Endpoints</td><td><code>POST /api/auth/signup</code> (always <code>customer</code>), <code>POST /api/auth/login</code> → token; <code>src/routes/auth.js</code>, <code>src/controllers/authController.js</code>, a validator for both.</td></tr>
+  <tr><td>3.3 Middleware</td><td><code>src/middleware/auth.js</code>: <code>requireAuth</code> (no or bad token → 401), <code>requireRole('staff')</code> (→ 403). Protect every POST/PUT/DELETE except creating a booking.</td></tr>
+  <tr><td>3.4 Owner rule + PATCH</td><td><code>PATCH /api/reservations/:id</code> (date, time, guests, notes, status); a customer only sees and changes their own (<code>userId</code> from the token, never from the body).</td></tr>
+  <tr><td>Done when</td><td>Postman: sign-up, login and one protected request (401 without token, 403 as customer, 200 as staff). README explains the chosen approach in a few lines.</td></tr>
+  <tr><td>Improves</td><td>Today anyone can delete the menu. After this only staff can, and customers can manage their own bookings.</td></tr>
+</table>
+</div>
+
+<div class="step">
+<h3>Step 4 · Part C: React front end</h3>
+<table>
+  <tr><td>4.1 Setup</td><td><code>npm create vite@latest client -- --template react</code>; proxy <code>/api</code> → <code>localhost:3000</code>; import <code>styles.css</code> in <code>main.jsx</code>.</td></tr>
+  <tr><td>4.2 Base</td><td><code>client/src/api.js</code> (only <code>fetch</code>, sends the token, checks <code>response.ok</code>); <code>AuthContext</code> (user, <code>login()</code>, <code>logout()</code>); Header/Nav, form and table components.</td></tr>
+  <tr><td>4.3 Pages</td><td>Home, menu (server-side filters, <code>/stats</code>), set menu (price from the API, not written in the HTML), spice guide, booking, login, sign-up, my bookings, and staff pages for <b>every</b> resource (customers, tables and reviews are new).</td></tr>
+  <tr><td>4.4 Lists</td><td>Every <code>&lt;select&gt;</code> filled from the API (categories table + an endpoint for the fixed lists such as statuses and types).</td></tr>
+  <tr><td>4.5 New hook</td><td>At least one: custom <code>useFetch</code> (loading / error / empty in one place) or <code>useReducer</code> for the create/edit form.</td></tr>
+  <tr><td>4.6 Clean up</td><td>Loading, error and empty states; 400 messages under their field; hide what the user may not do. Then remove <code>public/</code> and <code>express.static</code>.</td></tr>
+  <tr><td>Open point</td><td>The chat button lives in <code>public/js/chat.js</code>. Removing <code>public/</code> removes it; the chat backend stays as it is. Decide whether to port the button (it is disabled anyway).</td></tr>
+  <tr><td>Improves</td><td>One consistent app instead of 11 HTML files; no duplicated DOM code; visible logged-in state; no hard-coded prices or lists.</td></tr>
+</table>
+</div>
+
+<div class="step">
+<h3>Step 5 · Part D: AI report and delivery</h3>
+<table>
+  <tr><td>5.1 Report</td><td>Turn <code>AI/ai-report-p2-draft.md</code> into <code>AI/ai-report-p2.docx</code>: 5–6 pages, our names, four sections, the AI-use table, evidence for every claim. <code>AI/ai-report.docx</code> stays unchanged.</td></tr>
+  <tr><td>5.2 Final check</td><td>Clean clone → <code>npm install</code> → copy <code>.env.example</code> → <code>npm run db:reset</code> → <code>npm start</code> + <code>client</code> dev server → Postman run → everything works. No secret in the history.</td></tr>
+</table>
+</div>
+
+<h2>4. What only we can do</h2>
+<ul class="check">
+  <li>Screenshots (cropped) of the AI's answers for E1–E4: architecture, PATCH and navigation, gap analysis, optional customer accounts</li>
+  <li>Review and edit the Part A prompt, send it in a shareable conversation, keep the link</li>
+  <li>Write in the report who led each part and who reviewed the AI's output</li>
+  <li>Each member: copy <code>.env.example</code> to <code>.env</code> and set their own <code>JWT_SECRET</code> after pulling</li>
+  <li>Be able to explain every line we submit: code we cannot explain counts as code we did not write</li>
+</ul>
+
+</body>
+</html>
