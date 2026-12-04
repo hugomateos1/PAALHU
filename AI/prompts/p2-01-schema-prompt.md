@@ -15,7 +15,7 @@ an Indian restaurant in Madrid. Today the data lives in an in-memory store (`src
 ```
 migrations/001_init.sql        all resource tables
 migrations/002_users.sql       the users table, in its own migration
-seed.sql                       demo rows + 2 demo users
+seed.sql                       demo rows + 4 demo users
 src/db/connection.js           opens DATABASE_FILE (from .env) once, turns on PRAGMA foreign_keys = ON
 src/db/migrate.js              runs pending migrations in order, remembers which ran (schema_migrations table); --reset deletes the file and also runs seed.sql
 src/models/index.js            hands the connection to every model
@@ -162,6 +162,101 @@ Also:
 
 The API speaks camelCase JSON (`spiceLevel`, `weekdaysOnly`, `tableId`) and real booleans (`true`/`false`).
 
+### Current demo data
+
+This is the data object from `src/data/store.js`, the demo data that `seed.sql` must reproduce
+(same ids, same values):
+
+```js
+const data = {
+  dishes: [
+    { id: 1,  name: 'Vegetable samosa',      category: 'starters',   price: 4.90,  spiceLevel: 1, vegetarian: true,  available: true },
+    { id: 2,  name: 'Onion bhaji',           category: 'starters',   price: 4.90,  spiceLevel: 1, vegetarian: true,  available: true },
+    { id: 3,  name: 'Chicken pakora',        category: 'starters',   price: 5.90,  spiceLevel: 1, vegetarian: false, available: true },
+    { id: 4,  name: 'Papadum with chutneys', category: 'starters',   price: 3.50,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 5,  name: 'Chicken tikka',         category: 'starters',   price: 6.90,  spiceLevel: 2, vegetarian: false, available: true },
+    { id: 6,  name: 'Chicken tikka masala',  category: 'curries',    price: 12.90, spiceLevel: 2, vegetarian: false, available: true },
+    { id: 7,  name: 'Chicken korma',         category: 'curries',    price: 12.50, spiceLevel: 1, vegetarian: false, available: true },
+    { id: 8,  name: 'Madras curry',          category: 'curries',    price: 12.90, spiceLevel: 4, vegetarian: false, available: true },
+    { id: 9,  name: 'Vindaloo',              category: 'curries',    price: 13.50, spiceLevel: 5, vegetarian: false, available: true },
+    { id: 10, name: 'Lamb rogan josh',       category: 'curries',    price: 14.90, spiceLevel: 3, vegetarian: false, available: true },
+    { id: 11, name: 'Butter chicken',        category: 'curries',    price: 12.90, spiceLevel: 1, vegetarian: false, available: true },
+    { id: 12, name: 'Prawn biryani',         category: 'curries',    price: 14.50, spiceLevel: 2, vegetarian: false, available: true },
+    { id: 13, name: 'Palak paneer',          category: 'vegetarian', price: 11.50, spiceLevel: 1, vegetarian: true,  available: true },
+    { id: 14, name: 'Chana masala',          category: 'vegetarian', price: 10.50, spiceLevel: 2, vegetarian: true,  available: true },
+    { id: 15, name: 'Dal tadka',             category: 'vegetarian', price: 10.50, spiceLevel: 1, vegetarian: true,  available: true },
+    { id: 16, name: 'Vegetable korma',       category: 'vegetarian', price: 11.50, spiceLevel: 1, vegetarian: true,  available: true },
+    { id: 17, name: 'Basmati rice',          category: 'rice',       price: 2.90,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 18, name: 'Pilau rice',            category: 'rice',       price: 3.50,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 19, name: 'Jeera rice',            category: 'rice',       price: 3.50,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 20, name: 'Vegetable biryani',     category: 'rice',       price: 9.90,  spiceLevel: 2, vegetarian: true,  available: true },
+    { id: 21, name: 'Plain naan',            category: 'breads',     price: 2.50,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 22, name: 'Garlic naan',           category: 'breads',     price: 3.00,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 23, name: 'Cheese naan',           category: 'breads',     price: 3.50,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 24, name: 'Peshwari naan',         category: 'breads',     price: 3.50,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 25, name: 'Tandoori roti',         category: 'breads',     price: 2.00,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 26, name: 'Paratha',               category: 'breads',     price: 3.00,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 27, name: 'Gulab jamun',           category: 'desserts',   price: 4.50,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 28, name: 'Rasmalai',              category: 'desserts',   price: 4.90,  spiceLevel: 0, vegetarian: true,  available: true },
+    { id: 29, name: 'Gajar halwa',           category: 'desserts',   price: 4.50,  spiceLevel: 0, vegetarian: true,  available: true },
+  ],
+
+  drinks: [
+    { id: 1, name: 'Mango lassi',     type: 'lassi',      price: 3.50, alcoholic: false },
+    { id: 2, name: 'Sweet lassi',     type: 'lassi',      price: 3.00, alcoholic: false },
+    { id: 3, name: 'Salted lassi',    type: 'lassi',      price: 3.00, alcoholic: false },
+    { id: 4, name: 'Masala chai',     type: 'tea',        price: 2.50, alcoholic: false },
+    { id: 5, name: 'Fresh lime soda', type: 'soft-drink', price: 3.00, alcoholic: false },
+  ],
+
+  setMenus: [
+    { id: 1, name: 'Set menu', price: 12.90, service: 'lunch', weekdaysOnly: true, active: true },
+  ],
+
+  tables: [
+    { id: 1,  code: 'M1',  seats: 2, joinable: true, active: true },
+    { id: 2,  code: 'M2',  seats: 2, joinable: true, active: true },
+    { id: 3,  code: 'M3',  seats: 2, joinable: true, active: true },
+    { id: 4,  code: 'M4',  seats: 2, joinable: true, active: true },
+    { id: 5,  code: 'M5',  seats: 2, joinable: true, active: true },
+    { id: 6,  code: 'M6',  seats: 2, joinable: true, active: true },
+    { id: 7,  code: 'M7',  seats: 4, joinable: true, active: true },
+    { id: 8,  code: 'M8',  seats: 4, joinable: true, active: true },
+    { id: 9,  code: 'M9',  seats: 4, joinable: true, active: true },
+    { id: 10, code: 'M10', seats: 4, joinable: true, active: true },
+    { id: 11, code: 'M11', seats: 4, joinable: true, active: true },
+    { id: 12, code: 'M12', seats: 4, joinable: true, active: true },
+    { id: 13, code: 'M13', seats: 4, joinable: true, active: true },
+  ],
+
+  // Example rows (made-up people) so the lists aren't empty when testing.
+  customers: [
+    { id: 1, name: 'Ana López',    email: 'ana.lopez@example.com',    phone: '600111222', newsletter: true },
+    { id: 2, name: 'Marco Rossi',  email: 'marco.rossi@example.com',  phone: '600333444', newsletter: false },
+    { id: 3, name: 'Lucía Martín', email: 'lucia.martin@example.com', phone: '600555666', newsletter: true },
+  ],
+
+  reservations: [
+    { id: 1, name: 'Ana López',   phone: '600111222', date: '2026-11-20', time: '21:00', guests: 4, status: 'confirmed', notes: 'One guest is allergic to nuts.' },
+    { id: 2, name: 'Marco Rossi', phone: '600333444', date: '2026-11-21', time: '14:00', guests: 2, status: 'confirmed', notes: '' },
+    { id: 3, name: 'Pedro Gil',   phone: '600777888', date: '2026-11-02', time: '20:30', guests: 6, status: 'no-show',   notes: '' },
+  ],
+
+  orders: [
+    { id: 1, name: 'Lucía Martín', phone: '600555666', type: 'delivery', address: 'Calle de Pirineos 20, 3ºB, Madrid', total: 28.30, status: 'delivered' },
+    { id: 2, name: 'Marco Rossi',  phone: '600333444', type: 'takeaway', address: '',                                  total: 17.40, status: 'ready' },
+  ],
+
+  reviews: [
+    { id: 1, author: 'Ana L.',   rating: 5, comment: 'The best butter chicken in Madrid. Lovely family.',      published: true },
+    { id: 2, author: 'Marco R.', rating: 4, comment: 'Great naan and quick takeaway. A bit noisy on Fridays.', published: true },
+    { id: 3, author: 'Guest',    rating: 2, comment: 'Waited too long for our table.',                         published: false },
+  ],
+};
+```
+
+The existing rows have no `tableId` or `userId` (leave them NULL), and the two orders have no `order_items` yet.
+
 ## Constraints
 
 - One table per resource above. Integer primary key `id`.
@@ -177,8 +272,8 @@ The API speaks camelCase JSON (`spiceLevel`, `weekdaysOnly`, `tableId`) and real
   `remove` returns `true`/`false`.
 - Method names per model: `findAll(filters)`, `findById(id)`, `create(fields)`, `update(id, fields)`, `remove(id)`,
   plus `stats()` in the dishes model and `findByEmail(email)` in the users model.
-- `seed.sql`: the current demo data (29 dishes, 5 drinks, 1 set menu, 13 tables M1–M13, 3 customers,
-  3 reservations, 2 orders, 3 reviews) plus enough rows for the filters and `/stats` to be meaningful, and
+- `seed.sql`: the current demo data, copied exactly from "Current demo data" above (29 dishes, 5 drinks,
+  1 set menu, 13 tables M1–M13, 3 customers, 3 reservations, 2 orders, 3 reviews) plus enough rows for the filters and `/stats` to be meaningful, and
   4 demo users with bcrypt hashes: three `staff` (Hugo, Pablo, Álvaro, the team) and one `customer`.
   I will give you the hashes; leave a placeholder.
 - `package.json` scripts: `db:migrate` and `db:reset`, loading `.env` with `node --env-file=.env`.

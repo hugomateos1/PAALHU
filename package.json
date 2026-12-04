@@ -4,7 +4,9 @@
   "type": "module",
   "description": "PAALHU website with online bookings and a booking chat",
   "scripts": {
-    "start": "node --env-file=.env src/server.js"
+    "start": "node --env-file=.env src/server.js",
+    "db:migrate": "node --env-file=.env src/db/migrate.js",
+    "db:reset": "node --env-file=.env src/db/migrate.js --reset"
   },
   "version": "1.0.0",
   "main": "src/server.js",

@@ -1,0 +1,553 @@
+
+> <ide_opened_file>The user opened the file
+  c:\Users\alvar\OneDrive\Escritorio\IACD\Año 2\IACD-C1\progra
+  web\PAALHU\AI\prompts\p2-01-schema-prompt.md in the IDE. This may or may not
+  be related to the current task.</ide_opened_file>
+
+> ## Role and context
+
+  You are a backend developer helping a student team. We have an Express 5 API
+  (Node 24, ES modules) for PAALHU,
+  an Indian restaurant in Madrid. Today the data lives in an in-memory store
+  (`src/data/store.js`) with the functions
+  `getAll`, `getById`, `create`, `update`, `remove`. We are replacing it with
+  SQLite using `better-sqlite3`
+  (synchronous API), following this layout:
+
+  ```
+  migrations/001_init.sql        all resource tables
+  migrations/002_users.sql       the users table, in its own migration
+  seed.sql                       demo rows + 4 demo users
+  src/db/connection.js           opens DATABASE_FILE (from .env) once, turns on
+  PRAGMA foreign_keys = ON
+  src/db/migrate.js              runs pending migrations in order, remembers
+  which ran (schema_migrations table); --reset deletes the file and also runs
+  seed.sql
+  src/models/index.js            hands the connection to every model
+  src/models/<resource>Model.js  the only code that runs SQL
+  ```
+
+  Request path: routes → controllers → models → database. Validation stays in
+  `src/validators/` and runs before the model.
+
+  ## Our real input
+
+  ### Resources (fields and rules, exactly as our validators enforce them)
+
+  dishes (main resource)
+  | Field | Type | Rules |
+  |---|---|---|
+  | id | integer | server-generated |
+  | name | text | required, 2–60 characters |
+  | category | → categories | one of `starters`, `curries`, `vegetarian`,
+  `rice`, `breads`, `desserts` |
+  | price | number | 0.50 to 50.00 |
+  | spiceLevel | integer | 0 to 5 |
+  | vegetarian | boolean | |
+  | available | boolean | |
+
+  categories (NEW, lookup table so the category `<select>` comes from the API)
+  | Field | Type | Rules |
+  |---|---|---|
+  | id | integer | |
+  | name | text | required, unique: `starters`, `curries`, `vegetarian`,
+  `rice`, `breads`, `desserts` |
+
+  drinks
+  | Field | Type | Rules |
+  |---|---|---|
+  | id | integer | |
+  | name | text | required, 2–60 characters |
+  | type | text | one of `lassi`, `tea`, `soft-drink`, `beer`, `water` |
+  | price | number | 0.50 to 20.00 |
+  | alcoholic | boolean | |
+
+  setMenus
+  | Field | Type | Rules |
+  |---|---|---|
+  | id | integer | |
+  | name | text | required, 2–60 characters |
+  | price | number | 5.00 to 60.00 |
+  | service | text | one of `lunch`, `dinner` |
+  | weekdaysOnly | boolean | |
+  | active | boolean | |
+
+  tables
+  | Field | Type | Rules |
+  |---|---|---|
+  | id | integer | |
+  | code | text | required, unique, `M` followed by a number (`M7`) |
+  | seats | integer | 1 to 10 |
+  | joinable | boolean | |
+  | active | boolean | |
+
+  customers
+  ──── (186 lines hidden) ─────────────────────────────────────────────────────
+  Integer primary key `id`.
+  - Every rule above becomes a constraint: `NOT NULL` for required fields,
+  `UNIQUE` where it says unique,
+    `CHECK` for closed lists and ranges (e.g. `CHECK (status IN (...))`, `CHECK
+  (price BETWEEN 0.5 AND 50)`).
+    Booleans are `INTEGER CHECK (x IN (0, 1))`.
+  - A foreign key for every relationship above, with exactly the ON DELETE we
+  chose.
+  - Every value goes through a `?` placeholder. No value is ever concatenated
+  into an SQL string,
+    including the search text (`LIKE ?` with `'%' + text + '%'` passed as the
+  parameter).
+  - The dish filter and `/stats` run in SQL (`WHERE`, `LIKE ?`, `GROUP BY`,
+  `COUNT`, `AVG`), not in JavaScript.
+  - Models convert between the database and the API: snake_case columns ↔
+  camelCase fields, `0/1` ↔ `false/true`.
+  - `findById` returns `null` when nothing is found; `update` returns `null` if
+  the id does not exist;
+    `remove` returns `true`/`false`.
+  - Method names per model: `findAll(filters)`, `findById(id)`,
+  `create(fields)`, `update(id, fields)`, `remove(id)`,
+    plus `stats()` in the dishes model and `findByEmail(email)` in the users
+  model.
+  - `seed.sql`: the current demo data, copied exactly from "Current demo data"
+  above (29 dishes, 5 drinks,
+    1 set menu, 13 tables M1–M13, 3 customers, 3 reservations, 2 orders, 3
+  reviews) plus enough rows for the filters and `/stats` to be meaningful, and
+    4 demo users with bcrypt hashes: three `staff` (Hugo, Pablo, Álvaro, the
+  team) and one `customer`.
+    I will give you the hashes; leave a placeholder.
+  - `package.json` scripts: `db:migrate` and `db:reset`, loading `.env` with
+  `node --env-file=.env`.
+
+  ## What NOT to do
+
+  - No tables or columns that are not described above (no `created_at`,
+  `updated_at`, `deleted_at`, slugs…).
+  - No ORM, no MongoDB, no other database library than `better-sqlite3`.
+  - No secrets or file paths written in the code: the file name comes from
+  `process.env.DATABASE_FILE`.
+  - Do not change the controllers, validators or routes yet; only give me the
+  new files.
+
+  ## Output format
+
+  1. The files, each in its own code block with its path as the title, in this
+  order:
+     `migrations/001_init.sql`, `migrations/002_users.sql`, `seed.sql`,
+  `src/db/connection.js`, `src/db/migrate.js`,
+     `src/models/index.js`, `src/models/dishesModel.js`,
+  `src/models/usersModel.js`, then one model per other resource.
+  2. After the files: one sentence per table explaining it, and one sentence
+  per model method.
+  3. A list of any assumption you had to make that is not in this prompt.
+
+● I'll check the current project files first so the new code matches what's
+  already there.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Project is clear (ES modules, .env with DATABASE_FILE, validators already
+  lowercase emails and use ^M[1-9]\d*$ for table codes). Writing the files now.
+
+● Write(migrations\001_init.sql)
+  ⎿  Wrote 99 lines to migrations\001_init.sql
+       1 -- 001_init.sql: every resource table of PAALHU.
+       2 -- Columns are snake_case; the models turn them into camelCase f
+         or the API.
+       3 -- Booleans are INTEGER 0/1. Every validator rule is repeated he
+         re as a constraint,
+       4 -- so the database refuses bad data even if some code forgets to
+          validate.
+       5 -- The user_id columns are added in 002_users.sql, together with
+          the users table.
+       6
+     … +93 lines (ctrl+o to expand)
+
+● Write(migrations\002_users.sql)
+  ⎿  Wrote 15 lines to migrations\002_users.sql
+      1 -- 002_users.sql: user accounts, and the links from bookings, ord
+        ers and reviews to them.
+      2 -- password_hash is a bcrypt hash ("$2b$10$" + 53 characters = 60
+        ), never the password itself.
+      3 CREATE TABLE users (
+      4   id            INTEGER PRIMARY KEY,
+      5   name          TEXT NOT NULL CHECK (length(name) BETWEEN 3 AND 5
+        0),
+      6   email         TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length
+        (email) >= 1),
+     … +9 lines (ctrl+o to expand)
+
+● Write(seed.sql)
+  ⎿  Wrote 124 lines to seed.sql
+       1 -- seed.sql: demo data. Run by `npm run db:reset` after the migr
+         ations, on an empty database.
+       2 -- Rows 1..n of each table are the demo data of the old in-memor
+         y store (same ids, same values).
+       3 -- The rows marked "extra" were added so the filters, /stats and
+          the foreign keys have something to show.
+       4 -- People, emails and phones are made up.
+       5
+       6 -- ---------- categories (ids in menu order) ----------
+       7 INSERT INTO categories (id, name) VALUES
+     … +117 lines (ctrl+o to expand)
+
+● Write(src\db\connection.js)
+  ⎿  Wrote 16 lines to src\db\connection.js
+      1 // Opens the SQLite database once, when this module is first impo
+        rted.
+      2 // Every model receives this same connection (see src/models/inde
+        x.js).
+      3 // The file name comes from .env (DATABASE_FILE), never from the
+        code.
+      4 import Database from 'better-sqlite3';
+      5
+      6 const file = process.env.DATABASE_FILE;
+      7 if (!file) {
+     … +9 lines (ctrl+o to expand)
+
+● Write(src\db\migrate.js)
+  ⎿  Wrote 50 lines to src\db\migrate.js
+       1 // Runs the migrations that have not run yet, in name order (001
+         _, 002_, ...).
+       2 // The names of the ones already run are kept in the schema_migr
+         ations table.
+       3 //
+       4 //   npm run db:migrate   apply pending migrations to the curren
+         t database
+       5 //   npm run db:reset     delete the database file, run every mi
+         gration, then seed.sql
+       6 import { existsSync, readdirSync, readFileSync, rmSync } from 'n
+     … +45 lines (~2 KB) (ctrl+o to expand)
+
+● Write(src\models\dishesModel.js)
+  ⎿  Wrote 113 lines to src\models\dishesModel.js
+       1 // Dishes model: the only code that runs SQL on the dishes table
+         .
+       2 // The API sees { id, name, category: 'curries', price, spiceLev
+         el, vegetarian: true, available: true };
+       3 // the table stores category_id, spice_level and 0/1 booleans.
+       4 // Every value goes through a ? placeholder.
+       5
+       6 const SELECT = `
+       7   SELECT d.id, d.name, c.name AS category, d.price, d.spice_leve
+         l AS spiceLevel,
+     … +106 lines (ctrl+o to expand)
+
+● Write(src\models\usersModel.js)
+  ⎿  Wrote 56 lines to src\models\usersModel.js
+       1 // Users model: the only code that runs SQL on the users table.
+       2 // The API sees { id, name, email, role }. passwordHash is retur
+         ned ONLY by findByEmail,
+       3 // which the login needs to compare the password with bcrypt; no
+          other method returns it.
+       4
+       5 const SELECT = 'SELECT id, name, email, role FROM users';
+       6
+       7 const SET = {
+       8   name: 'name = ?',
+     … +48 lines (ctrl+o to expand)
+
+● Write(src\models\categoriesModel.js)
+  ⎿  Wrote 38 lines to src\models\categoriesModel.js
+       1 // Categories model: the only code that runs SQL on the categori
+         es table.
+       2 // GET /api/categories fills the category <select> with findAll(
+         ).
+       3
+       4 const SELECT = 'SELECT id, name FROM categories';
+       5
+       6 export function createCategoriesModel(db) {
+       7   const all = db.prepare(`${SELECT} ORDER BY id`);
+       8   const byId = db.prepare(`${SELECT} WHERE id = ?`);
+     … +30 lines (ctrl+o to expand)
+
+● Write(src\models\drinksModel.js)
+  ⎿  Wrote 57 lines to src\models\drinksModel.js
+       1 // Drinks model: the only code that runs SQL on the drinks table
+         .
+       2 // API { id, name, type, price, alcoholic: false } <-> table wit
+         h alcoholic 0/1.
+       3
+       4 const SELECT = 'SELECT id, name, type, price, alcoholic FROM dri
+         nks';
+       5
+       6 const SET = {
+       7   name: 'name = ?',
+     … +50 lines (ctrl+o to expand)
+
+● Write(src\models\setMenusModel.js)
+  ⎿  Wrote 57 lines to src\models\setMenusModel.js
+       1 // Set menus model: the only code that runs SQL on the set_menus
+          table.
+       2 // API { id, name, price, service, weekdaysOnly: true, active: t
+         rue } <-> weekdays_only, active as 0/1.
+       3
+       4 const SELECT = 'SELECT id, name, price, service, weekdays_only A
+         S weekdaysOnly, active FROM set_menus';
+       5
+       6 const SET = {
+       7   name: 'name = ?',
+     … +50 lines (ctrl+o to expand)
+
+● Write(src\models\tablesModel.js)
+  ⎿  Wrote 54 lines to src\models\tablesModel.js
+       1 // Tables model (restaurant tables M1..M13): the only code that
+         runs SQL on the tables table.
+       2 // API { id, code, seats, joinable: true, active: true } <-> joi
+         nable, active as 0/1.
+       3
+       4 const SELECT = 'SELECT id, code, seats, joinable, active FROM ta
+         bles';
+       5
+       6 const SET = {
+       7   code: 'code = ?',
+     … +47 lines (ctrl+o to expand)
+
+● Write(src\models\customersModel.js)
+  ⎿  Wrote 53 lines to src\models\customersModel.js
+       1 // Customers model: the only code that runs SQL on the customers
+          table.
+       2 // API { id, name, email, phone, newsletter: true } <-> newslett
+         er 0/1.
+       3
+       4 const SELECT = 'SELECT id, name, email, phone, newsletter FROM c
+         ustomers';
+       5
+       6 const SET = {
+       7   name: 'name = ?',
+     … +46 lines (ctrl+o to expand)
+
+● Write(src\models\reservationsModel.js)
+  ⎿  Wrote 61 lines to src\models\reservationsModel.js
+       1 // Reservations model: the only code that runs SQL on the reserv
+         ations table.
+       2 // API { id, name, phone, date, time, guests, status, notes, tab
+         leId, userId }
+       3 // <-> table_id, user_id (NULL = no table assigned yet / booked
+         without an account).
+       4
+       5 const SELECT = `
+       6   SELECT id, name, phone, date, time, guests, status, notes,
+       7          table_id AS tableId, user_id AS userId
+     … +54 lines (ctrl+o to expand)
+
+● Write(src\models\ordersModel.js)
+  ⎿  Wrote 55 lines to src\models\ordersModel.js
+       1 // Orders model: the only code that runs SQL on the orders table
+         .
+       2 // API { id, name, phone, type, address, total, status, userId }
+          <-> user_id.
+       3 // The dishes inside an order are in orderItemsModel.
+       4
+       5 const SELECT = 'SELECT id, name, phone, type, address, total, st
+         atus, user_id AS userId FROM orders';
+       6
+       7 const SET = {
+     … +48 lines (ctrl+o to expand)
+
+● Write(src\models\orderItemsModel.js)
+  ⎿  Wrote 52 lines to src\models\orderItemsModel.js
+       1 // Order items model: the only code that runs SQL on the order_i
+         tems table (the dishes inside an order).
+       2 // API { id, orderId, dishId, quantity, unitPrice } <-> order_id
+         , dish_id, unit_price.
+       3
+       4 const SELECT = `
+       5   SELECT id, order_id AS orderId, dish_id AS dishId, quantity, u
+         nit_price AS unitPrice
+       6   FROM order_items`;
+       7
+     … +45 lines (ctrl+o to expand)
+
+● Write(src\models\reviewsModel.js)
+  ⎿  Wrote 57 lines to src\models\reviewsModel.js
+       1 // Reviews model: the only code that runs SQL on the reviews tab
+         le.
+       2 // API { id, author, rating, comment, published: true, userId }
+         <-> published 0/1, user_id.
+       3
+       4 const SELECT = 'SELECT id, author, rating, comment, published, u
+         ser_id AS userId FROM reviews';
+       5
+       6 const SET = {
+       7   author: 'author = ?',
+     … +50 lines (ctrl+o to expand)
+
+● Write(src\models\index.js)  ⎿  Wrote 26 lines to src\models\index.js
+       1 // Gives the one database connection to every model.
+       2 // Controllers import from here:  import { dishesModel } from '.
+         ./models/index.js';
+       3 import db from '../db/connection.js';
+       4 import { createCategoriesModel } from './categoriesModel.js';
+       5 import { createDishesModel } from './dishesModel.js';
+       6 import { createDrinksModel } from './drinksModel.js';
+       7 import { createSetMenusModel } from './setMenusModel.js';
+       8 import { createTablesModel } from './tablesModel.js';
+       9 import { createCustomersModel } from './customersModel.js';
+     … +17 lines (ctrl+o to expand)
+
+● Now the npm scripts, then a test run against a scratch database (with real
+  hashes swapped in only for the test).
+
+● Update(package.json)
+  ⎿  Added 3 lines, removed 1 line
+       4    "type": "module",
+       5    "description": "PAALHU website with online bookings and a boo
+          king chat",
+       6    "scripts": {
+       7 -    "start": "node --env-file=.env src/server.js"              
+       7 +    "start": "node --env-file=.env src/server.js",             
+       8 +    "db:migrate": "node --env-file=.env src/db/migrate.js",    
+       9 +    "db:reset": "node --env-file=.env src/db/migrate.js --reset
+         +"                                                              
+      10    },
+      11    "version": "1.0.0",
+      12    "main": "src/server.js",
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The project's node_modules doesn't have the dependencies installed yet, so
+  I'll install them in the scratch copy only.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Both load (prebuilt binaries). Now the real test: placeholder failure, full
+  reset, migrate idempotency, and every model method.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Everything passes. One fix: SQLite reports a blocked ON DELETE RESTRICT as
+  SQLITE_CONSTRAINT_TRIGGER, not ..._FOREIGNKEY, so I'm correcting that comment.
+
+● Update(src\models\categoriesModel.js)
+  ⎿  Added 1 line, removed 1 line
+      29    }
+      30 
+      31    // A category that still has dishes cannot be deleted (ON DEL
+          ETE RESTRICT):
+      32 -  // SQLite throws an error with code 'SQLITE_CONSTRAINT_FOREIG
+         -NKEY'.                                                         
+      32 +  // SQLite throws an error with code 'SQLITE_CONSTRAINT_TRIGGE
+         +R' (that is how it reports RESTRICT).                          
+      33    function remove(id) {
+      34      return del.run(id).changes > 0;
+      35    }
+
+● I wrote all the files into the repo and tested them, instead of pasting them
+  as code blocks in this reply. You can review them in the git diff. I didn't
+  change any controllers, validators or routes. Besides the new files, I added
+  the db:migrate and db:reset scripts to package.json.
+
+  Testing. I ran everything in a scratch copy, with real bcrypt hashes swapped
+  in for the test only. Running db:reset builds the database and loads the seed.
+  Running db:migrate a second time does nothing ("No pending migrations").
+  Every model method returns what the prompt asks for, the database refuses each
+  rule-breaking row I tried, and every ON DELETE rule works as you chose.
+  db:reset won't work in your real folder yet, for two reasons:
+  - No packages installed: the project's node_modules is missing better-sqlite3
+    and bcrypt. Run npm install first.
+  - Hash placeholders: until you paste the 4 bcrypt hashes into seed.sql,
+    db:reset stops with a "CHECK constraint failed" error. That's on purpose, so
+    a placeholder can't end up in the database.
+
+  1. Files
+
+  migrations/001_init.sql, migrations/002_users.sql, seed.sql,
+  src/db/connection.js, src/db/migrate.js, src/models/index.js, dishesModel.js
+  (src/models/dishesModel.js), usersModel.js (src/models/usersModel.js),
+  categoriesModel.js (src/models/categoriesModel.js), drinksModel.js
+  (src/models/drinksModel.js), setMenusModel.js (src/models/setMenusModel.js),
+  tablesModel.js (src/models/tablesModel.js), customersModel.js
+  (src/models/customersModel.js), reservationsModel.js
+  (src/models/reservationsModel.js), ordersModel.js (src/models/ordersModel.js),
+  orderItemsModel.js (src/models/orderItemsModel.js), reviewsModel.js
+  (src/models/reviewsModel.js).
+
+  2. Tables
+
+  - categories holds the 6 dish categories, each name unique, so the category
+    <select> can be filled from the API.
+  - dishes holds the menu: name, category_id (a category with dishes can't be
+    deleted), price, spice_level and two 0/1 flags, each checked against the
+    validator rules.
+  - drinks holds drinks with a closed list of types, a price from 0.50 to 20.00
+    and an alcoholic flag.
+  - set_menus holds set menus with a price range, lunch/dinner service and the
+    weekdays_only and active flags.
+  - tables holds the restaurant tables, with a unique code like M7, 1 to 10
+    seats and the joinable and active flags.
+  - customers holds customer contacts: unique email (no matter the upper/lower
+    case), 9-digit phone and a newsletter flag.
+  - reservations holds bookings. Dates must be real (2026-02-30 is refused) and
+    times run 00:00–23:59. table_id and user_id are optional and become NULL if
+    the table or account is deleted.
+  - orders holds takeaway and delivery orders. A check makes the address
+    required for delivery and empty for takeaway. user_id is optional.
+  - order_items holds the dishes in each order, with quantity and the price at
+    the time of ordering. The lines are deleted with their order, and a dish
+    that has been ordered can't be deleted.
+  - reviews holds reviews with a 1–5 rating and a 5–500 character comment. An
+    optional user_id means the review is deleted with its account.
+  - users holds accounts: unique email, a password_hash that must look like a
+    bcrypt hash, and the role staff or customer.
+  - schema_migrations (created by migrate.js) remembers which migration files
+    have already run.
+
+  2. Model methods
+
+  Every model has the same five methods:
+  - findAll(filters) returns every row in camelCase, with real true/false,
+    ordered by id.
+  - findById(id) returns one row, or null.
+  - create(fields) inserts a row with ? placeholders and returns the new row as
+    findById returns it.
+  - update(id, fields) changes only the fields it receives, so it works for both
+    PUT and PATCH, and returns the updated row or null. The SET pieces come
+    from a fixed list in the model, never from the request.
+  - remove(id) deletes the row and returns true, or false if the id didn't
+    exist.
+
+  Specific to some models:
+  - Dishes findAll(filters) builds the WHERE from search, category, spiceLevel,
+    vegetarian and available. The search uses LIKE ? ESCAPE '\', so a % or _
+    someone types is searched as a normal character, not a wildcard.
+  - Dishes stats() gets the totals with COUNT/SUM/ROUND(AVG) and the counts per
+    category with LEFT JOIN … GROUP BY, so a category with no dishes shows 0.
+  - Drinks findAll({ search }) filters by part of the name, ignoring upper/lower
+    case.
+  - Order items findAll({ orderId }) returns the lines of one order.
+  - Users findByEmail(email) is the only method that returns passwordHash, for
+    the login. The other user methods never return it.
+
+  3. Assumptions
+
+  1. Where the user links live: the user_id columns are added in 002_users.sql
+     with ALTER TABLE … ADD COLUMN … REFERENCES users, so everything about users
+     is in that one migration.
+  2. How dishes point to categories: dishes stores category_id, and the model
+     translates to and from the category name the API uses.
+  3. Categories aren't a fixed list in SQL: categories.name has no CHECK with
+     the 6 names, because then the table would be pointless. The validator still
+     limits the names.
+  4. Extra models: I added categoriesModel and orderItemsModel, each with the
+     same five methods as the others.
+  5. Extra demo rows:
+     - 3 unavailable dishes (ids 30–32).
+     - 2 drinks: a beer and a water.
+     - Reservation 4 (with table M7 and the customer account).
+     - Order 3, with 3 order lines.
+     - Review 4 (written from the customer account).
+
+     The demo users are Hugo, Pablo, Álvaro and "Demo Customer", with
+     @example.com emails.
+  6. Email case: emails are unique without regard to upper/lower case, so the
+     login finds an account whatever the case typed.
+  7. Bcrypt check: password_hash must be 60 characters starting with $2a$, $2b$
+     or $2y$ plus the cost ($2b$10$…).
+  8. Database refusals still reach the controllers as errors: a duplicate email
+     or code (SQLITE_CONSTRAINT_UNIQUE), a blocked delete
+     (SQLITE_CONSTRAINT_TRIGGER) or an id that doesn't exist
+     (SQLITE_CONSTRAINT_FOREIGNKEY). For now these become 500 errors; when you
+     update the controllers, they should answer 409 or 400.
+  9. No indexes: I added none, because the data is small.
+
+  To make the hashes, run node -e
+  "import('bcrypt').then(b=>b.hash('yourPassword',10)).then(console.log)" once
+  per user.
