@@ -231,7 +231,7 @@ export async function answer(body) {
 }
 
 // ---------- HTTP handlers (routes/chat.js) ----------
-// GET /api/chat/status: public/js/chat.js hides the chat button while it's off.
+// GET /api/chat/status: whether the chat is switched on. The website no longer has a chat button (dropped in Part C); the endpoint stays for the API.
 export function status(req, res) {
   res.json({ enabled: CHAT_ENABLED });
 }

@@ -11,10 +11,19 @@ the API manages the restaurant's data.
 
 Requires Node 22 or 24 (LTS). The data lives in a SQLite file, so nothing else has to be installed.
 
-    npm install
+    npm install               -> also installs the React app in client/ (postinstall)
     cp .env.example .env      (Windows: copy .env.example .env) -> then set your own JWT_SECRET
     npm run db:reset          -> creates the database file, runs the migrations and loads seed.sql
+    npm run build             -> builds the React app into client/dist
     npm start                 -> open http://localhost:3000
+
+While changing the React code, run the API and the Vite dev server side by side, so every save shows
+at once:
+
+    npm start                 (terminal 1: API on http://localhost:3000)
+    npm run dev               (terminal 2: open http://localhost:5173; /api is forwarded to port 3000)
+
+`npm start` alone serves the last `npm run build`: run it again after changing `client/`.
 
 `.env` holds the settings and is never committed (`.env.example` lists them with fake values):
 
@@ -33,7 +42,8 @@ Database scripts:
 
 Data now survives a restart of the server. If `npm install` fails while building `better-sqlite3`
 ("gyp ERR! find Python"), run `npm install --ignore-scripts`: the package already ships the compiled
-file for Windows, macOS and Linux, and some npm versions try to build it anyway.
+file for Windows, macOS and Linux, and some npm versions try to build it anyway. That flag also skips
+the `postinstall`, so then run `npm --prefix client install` yourself.
 
 Demo accounts loaded by `seed.sql` (demo passwords, used for nothing else). Log in with
 `POST /api/auth/login` (see [Authentication](#authentication)):
@@ -194,6 +204,7 @@ Other endpoints  in the project:
 | Method | Path | Success | Errors |
 |---|---|---|---|
 | GET | /api/categories | 200 `[{ id, name }]`, in menu order | |
+| GET | /api/options | 200 `{ drinkTypes, services, reservationStatuses, orderTypes, orderStatuses }` | |
 | POST | /api/auth/signup | 201 `{ token, user }` | 400, 409 |
 | POST | /api/auth/login | 200 `{ token, user }` | 400, 401 |
 | GET | /api/auth/me | 200 `user` | 401 |
@@ -203,7 +214,8 @@ Other endpoints  in the project:
 
 Errors: a 400 from a validator lists every problem at once: `{ errors: [ { field, message }, … ] }`.
 A 409 has the same shape, with the field that clashes, so the forms show it under that field.
-Unknown routes answer a JSON 404. Server errors answer a JSON 500 without a stack trace.
+Unknown `/api` routes answer a JSON 404 (any other URL is a page of the React app). Server errors
+answer a JSON 500 without a stack trace.
 
 ### Examples
 
@@ -345,6 +357,14 @@ and stored as `"611223344"`; a `takeaway` order sent with an address is stored w
   { "id": 4, "name": "rice" }, { "id": 5, "name": "breads" }, { "id": 6, "name": "desserts" } ]
 ```
 
+**GET /api/options** → `200` (the fixed lists of the validators, for the forms' `<select>`s)
+
+```json
+{ "drinkTypes": ["lassi", "tea", "soft-drink", "beer", "water"], "services": ["lunch", "dinner"],
+  "reservationStatuses": ["confirmed", "seated", "cancelled", "no-show"],
+  "orderTypes": ["takeaway", "delivery"], "orderStatuses": ["received", "confirmed", "ready", "delivered", "cancelled"] }
+```
+
 ## Authentication
 
 **Approach.** Login gives a **JWT**, and the client sends it in every request as
@@ -447,66 +467,96 @@ Every request has a test for its exact status code. The collection variable `bas
 
 ## Front end
 
-Open the site at http://localhost:3000 after `npm start`. The pages are not meant to be opened with a
-double click: they call the API on the same server.
+The website is a React app (Vite) in `client/`, with React Router for the pages. `npm run build`
+puts it in `client/dist`, and Express serves that folder at http://localhost:3000. Any URL that is not
+under `/api` and not a file gets `client/dist/index.html`, and React Router shows the right page (or
+its own "Page not found").
 
-All the API calls go through one function, `apiRequest(method, path, body)` in `public/js/api.js`. It
-checks `response.ok`, because `fetch` does not fail on a 400 or 404, and it always returns
-`{ ok, status, data, errors }`. Pages build every element with `createElement` + `textContent`, never
-`innerHTML`, so data from the API is never read as HTML.
+```
+client/
+  index.html, vite.config.js      Vite settings; in development /api is forwarded to port 3000
+  public/img/                     the two photos of the home page
+  src/main.jsx                    router + AuthProvider + SetMenuProvider + styles.css
+  src/App.jsx                     the routes and the shared footer
+  src/api.js                      apiRequest(): the ONLY fetch() in the app; sends the token
+  src/auth/AuthContext.jsx        who is logged in: user, login(), signup(), logout()
+  src/SetMenuContext.jsx          the active set menu, loaded once (nav button + set menu page)
+  src/hooks/useFetch.js           custom hook: load a GET endpoint -> { data, loading, errors, reload }
+  src/hooks/useForm.js            useReducer for every form: values, field errors, saving, message, editing id
+  src/hooks/useDebouncedValue.js  the menu search waits 300 ms after the last key
+  src/hooks/useLists.js           the <select> lists from /api/options and /api/categories
+  src/components/                 Page (header + nav), Field, DataTable, Status, RequireAuth, ResourceManager
+  src/pages/                      one file per page; staff pages in pages/staff/StaffPages.jsx
+  src/format.js                   euros(), the spice scale, category titles, staff page list
+  src/styles.css                  the Practice 1 stylesheet, plus a few rules for the new parts
+```
 
-| Page | Script | Endpoints |
-|---|---|---|
-| `pages/booking.html` | `js/booking.js` | `POST /api/reservations` |
-| `pages/manage.html` (staff home, linked from the home page footer) | | |
-| `pages/manage-dishes.html` | `js/manage-dishes.js` | `GET`, `POST /api/dishes` · `PUT`, `DELETE /api/dishes/:id` |
-| `pages/manage-reservations.html` | `js/manage-reservations.js` | `GET`, `POST /api/reservations` · `PUT`, `DELETE /api/reservations/:id` |
-| `pages/manage-orders.html` | `js/manage-orders.js` | `GET`, `POST /api/orders` · `PUT`, `DELETE /api/orders/:id` |
-| `pages/manage-set-menus.html` | `js/manage-set-menus.js` | `GET`, `POST /api/setMenus` · `PUT`, `DELETE /api/setMenus/:id` |
-| `pages/manage-drinks.html` | `js/manage-drinks.js` | `GET`, `POST /api/drinks` · `PUT`, `DELETE /api/drinks/:id` |
-| `pages/menu.html` | `js/menu.js` | `GET /api/dishes?search=&category=&spiceLevel=&vegetarian=&available=true` · `GET /api/drinks?search=` |
-| every page with the chat | `js/chat.js` | `GET /api/chat/status`, `POST /api/chat` |
+| Page | URL | Who | Endpoints |
+|---|---|---|---|
+| Home (+ reviews) | `/` | anyone | `GET /api/reviews` (published only) |
+| Menu (filters + stats) | `/menu` | anyone | `GET /api/dishes?search=&category=&spiceLevel=&vegetarian=&available=true` · `GET /api/drinks?search=` · `GET /api/categories` · `GET /api/dishes/stats` |
+| Set menu | `/set-menu` | anyone | `GET /api/setMenus` (price, service and days; also the nav button) |
+| Spice guide | `/spice-guide` | anyone | |
+| Book a table | `/booking` | anyone | `POST /api/reservations` (linked to the account when logged in) |
+| Log in · Create an account | `/login` · `/signup` | anyone | `POST /api/auth/login` · `POST /api/auth/signup` · `GET /api/auth/me` at start-up |
+| My bookings | `/my-bookings` | logged in | `GET /api/reservations` · `PATCH` (change, or cancel) · `DELETE /api/reservations/:id` |
+| Staff home | `/staff` | staff | |
+| Dishes, Drinks, Set menus, Tables, Customers, Orders, Reviews | `/staff/<resource>` | staff | `GET`, `POST /api/<resource>` · `PUT`, `DELETE /api/<resource>/:id` · selects from `/api/options` and `/api/categories` |
+| Reservations | `/staff/reservations` | staff | the same, plus `PATCH { tableId }` from the table `<select>` in the list |
 
-_To do: set menu and home page (setMenus, reviews, `/stats`) and the staff pages for tables,
-customers and reviews._
+**Login and the token.** After login or sign-up the token is kept in `localStorage` (8 hours), so a
+reload or a new tab stays logged in. At start-up `GET /api/auth/me` checks it; if the API ever
+answers `401` to a request that carried a token (expired, or the account was deleted), the app forgets
+it and shows "Log in" again. The risk of `localStorage` is that any script running in the page can
+read it, so the app never inserts text as HTML: there is no `dangerouslySetInnerHTML` anywhere, and
+React escapes everything else it renders.
 
-**Since Part B, the staff pages in `public/` can no longer create, edit or delete.** They send no
-token, so the API answers `401`. This is expected: Part C replaces `public/` with a React app that
-logs in and sends the token. The menu and the booking page still work, because those endpoints are
-open.
+**What each user is offered.** The nav shows "My bookings" only to customers and "Staff area" only
+to staff; `/staff/...` and `/my-bookings` send a logged-out visitor to the login page and back. In
+"My bookings", Change / Cancel / Delete appear only on bookings that are still `confirmed` (the API
+answers `409` for the others). This only decides what the page shows: the API checks the token on
+every request.
 
-The menu page has a filter bar: a search box, a "Show" `<select>` (a category or drinks), a spice
-level `<select>` (starts on "Any level") and a "Vegetarian only" checkbox. Every change builds a new query
-string and asks the API again. "Show spice level" is not a filter: it only hides the spice symbols
-with a CSS class, so it never calls the API.
+**Forms.** Every form uses `useForm` (a `useReducer`) and `<Field>`. Before sending, the browser's
+own rules on each input (`required`, `min`, `maxLength`, `pattern`…) are checked with the same
+messages as the validators; then each `400`/`409` error from the API is shown under its field
+(`errors[].field`), and errors that belong to no field (e.g. "Cannot reach the server") under the
+form. The focus moves to the first field with an error.
 
-Shared front-end files:
+**Lists.** Every list is loaded with `useFetch` and shows a loading message, an error message if the
+request fails, and an empty message if the API returns `[]`. After a create, edit or delete the list
+is asked for again. Every `<select>` of fixed values comes from the API: categories from
+`/api/categories`, statuses, types and services from `/api/options`.
 
-- `js/forms.js`: reads a form into a JSON body (checkbox → `true`/`false`, number input → number),
-  runs the client-side check and shows each error in the `<span class="error" data-for="field">`
-  under its field. A `<select>` with `data-type="number"` (the spice level) is sent as a number.
-- `js/crud.js`: `setupManager({ resource, singular, columns, check })` gives a staff page its list,
-  create, edit and delete. Each `manage-*.js` only lists its columns.
+**New hooks (beyond `useState`, `useEffect`, `useContext`).** `useReducer` in `useForm`: a form's
+values, errors, "saving", message and edited item always change together, and each moment (`start`,
+`fail`, `succeed`, `edit`, `reset`) is one action instead of five setters. Custom `useFetch`: the
+loading / error / empty logic and the "ignore an old answer" rule live in one place instead of in
+every page (Practice 1 needed a request counter in `menu.js` for that). Custom `useDebouncedValue`
+for the search box.
 
-Every list shows a loading message while it waits, an error message if the request fails, and an
-"empty" message if the API returns `[]`. After a create, edit or delete the list is asked for again,
-so it updates without reloading the page.
+The Practice 1 pages in `public/` were removed, and so was the chat button: the chat was switched
+off and is not part of Practice 2. The chat endpoints (`/api/chat`) are still in the API.
 
 ## Design decisions
 
-- **Pages in `public/pages/`, not straight in `public/`.** The PDF puts the HTML files in `public/`;
-  we keep them in `public/pages/` next to `css/`, `js/` and `img/`, so the folder stays tidy. `/`
-  redirects to `/pages/index.html`.
-- **Where `express.static` is mounted.** In `src/app.js`, after every `/api` router and before the
-  JSON 404. An API path is therefore never answered by a file, and only `public/` is served: `src/`,
-  `.claude/`, `node_modules/`, `package.json` and `.env` are never reachable. Anything that matches
-  neither a route nor a file gets the JSON 404.
+- **Express serves the built React app.** `npm run build` writes `client/dist`, and `src/app.js`
+  serves it after every `/api` router and after a JSON 404 for unknown `/api` paths. An API path is
+  therefore never answered by a page, and only `client/dist` is served: `src/`, `.claude/`,
+  `node_modules/`, `package.json` and `.env` are never reachable. Any other `GET` gets `index.html`
+  so React Router can show the page; in development Vite serves the app and forwards `/api`.
+- **React Router for the pages.** One app with real URLs (`/menu`, `/staff/dishes`) that work with
+  reload, back/forward and bookmarks, instead of eleven HTML files with their own copy of the header.
+- **The token in `localStorage`, 8 hours.** It survives reloads and new tabs; keeping it only in memory
+  would log the user out on every reload. The price is that a script injected into the page could
+  read it, so the app never renders text as HTML (no `dangerouslySetInnerHTML`).
+- **No chat button.** The chat was already switched off and is out of scope for Practice 2.
 - **An id that is not a number answers 404.** `GET /api/drinks/abc` looks for the item with id
   `Number('abc')`, finds none and answers `404 { "error": "Drink not found." }`. A 400 would also be
   defensible; we chose 404 because, for the client, both mean "there is no item at this URL".
 - **Search and filter run on the server.** `GET /api/dishes?search=&category=&spiceLevel=&vegetarian=&available=`
   filters with a `WHERE … LIKE ?` in SQL (`src/models/dishesModel.js`) and only sends what matches. The browser downloads less, every client
-  (website, Postman, chat) gets the same rules, and the page never needs the full list to search it.
+  (website, Postman) gets the same rules, and the page never needs the full list to search it.
 - **Invalid query parameters answer 400.** A category outside the list, or a flag that is not
   `true`/`false`, answers `400 { errors: [{ field, message }] }`, like an invalid body. Ignoring them
   would silently return a list the client did not ask for (e.g. every dish when the user typed a
@@ -556,8 +606,10 @@ so it updates without reloading the page.
   `UNIQUE` constraint, and a dish in an order by RESTRICT. The controller catches that error and
   answers `409` with `{ errors: [{ field, message }] }` (`src/db/errors.js`). 400 means "the request
   is wrong"; 409 means "the request is fine, but it conflicts with what is already stored".
-- **Categories in their own table.** The category list lives in the `categories` table and is read with
-  `GET /api/categories`, so the React pages (Part C) can fill the `<select>` from the API.
+- **Categories in their own table, fixed lists from `/api/options`.** The category list lives in the
+  `categories` table (`GET /api/categories`). Statuses, types and services are fixed lists in the
+  validators, returned by `GET /api/options`, so no `<select>` in the React app copies a list and a
+  form can only offer values the API accepts.
 - **Seed data = the website's menu.** `seed.sql` loads exactly the 29 dishes and 5 drinks of the
   menu page and the Practice 1 demo rows, plus the three of us as staff accounts and one demo customer
   with a booking, an order and a review, so the foreign keys to `users` have data to show.

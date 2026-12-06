@@ -2,9 +2,12 @@
   "name": "paalhu-web",
   "private": true,
   "type": "module",
-  "description": "PAALHU website with online bookings and a booking chat",
+  "description": "PAALHU website (React) and API (Express + SQLite)",
   "scripts": {
     "start": "node --env-file=.env src/server.js",
+    "build": "npm --prefix client run build",
+    "dev": "npm --prefix client run dev",
+    "postinstall": "npm --prefix client install",
     "db:migrate": "node --env-file=.env src/db/migrate.js",
     "db:reset": "node --env-file=.env src/db/migrate.js --reset"
   },
