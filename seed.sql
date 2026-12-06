@@ -1,6 +1,7 @@
 -- seed.sql: demo data. Run by `npm run db:reset` after the migrations, on an empty database.
 -- Rows 1..n of each table are the demo data of the old in-memory store (same ids, same values).
--- The rows marked "extra" were added so the filters, /stats and the foreign keys have something to show.
+-- Dishes and drinks are exactly the ones on the website's menu page: no invented ones.
+-- The rows marked "extra" belong to the demo customer, so the foreign keys to users have something to show.
 -- People, emails and phones are made up.
 
 -- ---------- categories (ids in menu order) ----------
@@ -42,11 +43,7 @@ INSERT INTO dishes (id, name, category_id, price, spice_level, vegetarian, avail
   (26, 'Paratha',               5, 3.00,  0, 1, 1),
   (27, 'Gulab jamun',           6, 4.50,  0, 1, 1),
   (28, 'Rasmalai',              6, 4.90,  0, 1, 1),
-  (29, 'Gajar halwa',           6, 4.50,  0, 1, 1),
-  -- extra: unavailable dishes, so ?available=false and stats.available are not trivial
-  (30, 'Lamb seekh kebab',      1, 6.50,  3, 0, 0),
-  (31, 'Goan fish curry',       2, 13.90, 3, 0, 0),
-  (32, 'Mango kulfi',           6, 4.50,  0, 1, 0);
+  (29, 'Gajar halwa',           6, 4.50,  0, 1, 1);
 
 -- ---------- drinks ----------
 INSERT INTO drinks (id, name, type, price, alcoholic) VALUES
@@ -54,10 +51,7 @@ INSERT INTO drinks (id, name, type, price, alcoholic) VALUES
   (2, 'Sweet lassi',     'lassi',      3.00, 0),
   (3, 'Salted lassi',    'lassi',      3.00, 0),
   (4, 'Masala chai',     'tea',        2.50, 0),
-  (5, 'Fresh lime soda', 'soft-drink', 3.00, 0),
-  -- extra: the two drink types that had no rows, and one alcoholic drink
-  (6, 'Kingfisher beer', 'beer',       3.90, 1),
-  (7, 'Mineral water',   'water',      2.00, 0);
+  (5, 'Fresh lime soda', 'soft-drink', 3.00, 0);
 
 -- ---------- set menus ----------
 INSERT INTO set_menus (id, name, price, service, weekdays_only, active) VALUES
@@ -86,13 +80,16 @@ INSERT INTO customers (id, name, email, phone, newsletter) VALUES
   (3, 'Lucía Martín', 'lucia.martin@example.com', '600555666', 1);
 
 -- ---------- users (3 staff = the team, 1 customer) ----------
--- Replace each placeholder with the bcrypt hash of that user's demo password.
--- Until then `npm run db:reset` stops with "CHECK constraint failed", on purpose.
+-- password_hash = bcrypt (cost 10) of these DEMO passwords, used only on this demo data:
+--   hugo@example.com     paalhu-hugo-dd9b24
+--   pablo@example.com    paalhu-pablo-de7c2d
+--   alvaro@example.com   paalhu-alvaro-c68bcb
+--   customer@example.com paalhu-customer-ec10da
 INSERT INTO users (id, name, email, password_hash, role) VALUES
-  (1, 'Hugo',          'hugo@example.com',     'REPLACE_WITH_BCRYPT_HASH_HUGO',     'staff'),
-  (2, 'Pablo',         'pablo@example.com',    'REPLACE_WITH_BCRYPT_HASH_PABLO',    'staff'),
-  (3, 'Álvaro',        'alvaro@example.com',   'REPLACE_WITH_BCRYPT_HASH_ALVARO',   'staff'),
-  (4, 'Demo Customer', 'customer@example.com', 'REPLACE_WITH_BCRYPT_HASH_CUSTOMER', 'customer');
+  (1, 'Hugo',          'hugo@example.com',     '$2b$10$mgkff9D.2g3qRiiWcsWGPOJgKG3B69gHrWsRgQGOcuvksGRYHpw0q', 'staff'),
+  (2, 'Pablo',         'pablo@example.com',    '$2b$10$ygQa3pAMrXtzCYPtLrLGNeKXKmVyPdxZbi5cPPvCZMYDXFwb5qPIe', 'staff'),
+  (3, 'Álvaro',        'alvaro@example.com',   '$2b$10$VdyOdtzAFpCzEUpANKAg6u5jLz6CxlcKbZg09gQU0Zo9Cfnblgbpa', 'staff'),
+  (4, 'Demo Customer', 'customer@example.com', '$2b$10$SHB9lt1xGR23fj8KxlOZ9.OthSCOKUYNG0lBEPTQOby1djMe4lZDu', 'customer');
 
 -- ---------- reservations (table_id and user_id NULL for the old rows) ----------
 INSERT INTO reservations (id, name, phone, date, time, guests, status, notes, table_id, user_id) VALUES

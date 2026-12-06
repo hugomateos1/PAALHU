@@ -35,7 +35,7 @@
 <body>
 
 <h1>PAALHU: Practice 2 plan</h1>
-<div class="sub">Web Application Programming (G247) · Hugo Mateos, Pablo Cuenllas, Álvaro Morillo · updated 1 December 2026 · Repository: <code>github.com/hugomateos1/PAALHU</code> (branch <code>main</code>)</div>
+<div class="sub">Web Application Programming (G247) · Hugo Mateos, Pablo Cuenllas, Álvaro Morillo · updated 6 December 2026 · Repository: <code>github.com/hugomateos1/PAALHU</code> (branch <code>main</code>)</div>
 
 <div class="box">Practice 2 takes the Practice 1 app three steps further: the in-memory store becomes a <b>SQLite database</b> (Part A), the API gets <b>sign-up, login and protected routes</b> (Part B), and <code>public/</code> becomes a <b>React app</b> in <code>client/</code> (Part C). Part D is a 5–6 page report on how we worked with AI, graded on the <b>process</b>: prompts, iterations, what we kept, changed or rejected, with evidence. This document lists what is done, what each piece is for, and what is left, in order.</div>
 
@@ -44,7 +44,7 @@
   <tr><th>Step</th><th>What</th><th>Status</th></tr>
   <tr><td>0</td><td>Understanding Practice 1 with the AI: architecture, request flow, navigation; gap analysis against the Practice 2 brief</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>1</td><td>Setup: libraries, <code>.env</code> / <code>.env.example</code>, database files ignored, start script</td><td><span class="tag done">Done</span></td></tr>
-  <tr><td>2</td><td>Part A: SQLite database (migrations, seed, connection, models), controllers switched to models</td><td><span class="tag change">Prompt drafted</span></td></tr>
+  <tr><td>2</td><td>Part A: SQLite database (migrations, seed, connection, models), controllers switched to models</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>3</td><td>Part B: users, sign-up, login, auth middleware, PATCH on reservations</td><td><span class="tag missing">To do</span></td></tr>
   <tr><td>4</td><td>Part C: React app in <code>client/</code>, then remove <code>public/</code></td><td><span class="tag missing">To do</span></td></tr>
   <tr><td>5</td><td>Part D: AI report <code>AI/ai-report-p2.docx</code></td><td><span class="tag change">Draft started</span></td></tr>
@@ -58,7 +58,12 @@
   <tr><td><code>.env.example</code> with fake values (<code>PORT</code>, <code>DATABASE_FILE</code>, <code>JWT_SECRET=change-me</code>)</td><td><code>.env.example</code> (committed)</td><td>Tells a new reader which variables exist without revealing the real ones.</td></tr>
   <tr><td>Real <code>DATABASE_FILE</code> and a random 96-character <code>JWT_SECRET</code></td><td><code>.env</code> (local only, ignored)</td><td>The secret that will sign login tokens. Each of you needs your own <code>.env</code>: it is never pushed.</td></tr>
   <tr><td><code>*.db</code>, <code>*.db-journal</code>, <code>*.db-wal</code>, <code>*.db-shm</code> ignored</td><td><code>.gitignore</code></td><td>The database is rebuilt with <code>npm run db:reset</code> and never committed. Added <b>before</b> the database exists, as the brief asks.</td></tr>
-  <tr><td>Part A prompt, written to the brief's five criteria with our real resource rules (checked against the validators)</td><td><code>AI/prompts/p2-01-schema-prompt.md</code></td><td>The first prompt that must be quoted in full in the report. Ready to review, edit and send.</td></tr>
+  <tr><td>Part A prompt, written to the brief's five criteria with our real resource rules (checked against the validators)</td><td><code>AI/prompts/p2-01-schema-prompt.md</code></td><td>The first prompt that must be quoted in full in the report. Sent; the whole exchange is in <code>AI/evidence/E5-part-a-prompt1-transcript.txt</code>.</td></tr>
+  <tr><td><b>Part A finished:</b> SQLite database (2 migrations, seed, connection, <code>migrate.js</code>, 11 models); the 8 controllers use the models; filters and <code>/stats</code> in SQL; <code>GET /api/categories</code>; 409 for a repeated table code or customer email and for deleting a dish that is in an order; <code>src/data/store.js</code> deleted</td><td><code>migrations/</code>, <code>seed.sql</code>, <code>src/db/</code>, <code>src/models/</code>, <code>src/controllers/</code>, <code>src/routes/categories.js</code></td><td>Data survives a restart; the database refuses bad data even if a validator misses it; relationships are real foreign keys. The JSON is the same as in Practice 1, so the pages and Postman did not change.</td></tr>
+  <tr><td>Seed = exactly the website's menu (29 dishes, 5 drinks); 5 dishes and drinks invented by the AI removed; 4 demo accounts with bcrypt hashes</td><td><code>seed.sql</code>, README (demo accounts)</td><td>A real restaurant's demo data must not show dishes it does not serve. The accounts are ready for the login in Part B.</td></tr>
+  <tr><td>Checked: 104 of 104 scripted API checks, Postman collection 19 of 19 on a fresh <code>db:reset</code>, data still there after a restart, no 500 in the log</td><td>(run on 6 December)</td><td>The "Done when" of Part A is met.</td></tr>
+  <tr><td>README updated: run steps with <code>.env</code> and <code>db:reset</code>, demo accounts, 409, <code>/api/categories</code>, Postman CLI, design decisions about the database</td><td><code>README.md</code></td><td>The repo runs from the README alone.</td></tr>
+  <tr><td>AI report draft: evidence E5–E6, iterations 1 and 2, AI-use rows for schema and models, a candidate "error we caught", new decisions</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Part A is documented while it is fresh.</td></tr>
   <tr><td>Working draft of the AI report: the four sections, evidence checklist, iteration log, AI-use table, decision log, conclusion notes</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Filled in after every step, so the final report is a conversion and an edit, not a rewrite from memory.</td></tr>
   <tr><td>First evidence screenshots (E3, E4)</td><td><code>AI/evidence/</code></td><td>The brief requires evidence for every claim in the report.</td></tr>
   <tr><td>This plan</td><td><code>docs/PAALHU-practice2-plan.pdf</code></td><td>One shared picture for the three of us of what is done and what is next.</td></tr>
@@ -75,19 +80,22 @@
   <tr><td>Staff accounts = the three of us (seeded). Customer accounts are <b>optional</b>: sign-up always creates a <code>customer</code></td><td>Booking and the menu keep working without login; the brief's sign-up form still exists</td></tr>
   <tr><td>A signed-in customer sees, changes (<code>PATCH</code>) and cancels <b>only their own</b> bookings; anyone else's → 403</td><td>The brief's owner rule, and a real use for PATCH when a booking's time changes</td></tr>
   <tr><td>The chatbot is left as it is (disabled, own booking register)</td><td>Out of scope for Practice 2</td></tr>
+  <tr><td>Seed dishes and drinks = exactly the website's menu (6 Dec)</td><td>The prompt asked for "enough rows" and the AI invented 5 items PAALHU does not serve</td></tr>
+  <tr><td>A 409 has the same body as a 400: <code>{ errors: [{ field, message }] }</code> (6 Dec)</td><td>The pages already show these errors under their field; no front-end change</td></tr>
+  <tr><td>Node 24 LTS for everyone (nvm-windows); <code>npm install --ignore-scripts</code> if <code>better-sqlite3</code> tries to compile (6 Dec)</td><td><code>better-sqlite3</code> did not install on Node 26</td></tr>
 </table>
 
 <h2>3. Pending work, in order</h2>
 
 <div class="step">
-<h3>Step 2 · Part A: SQLite database</h3>
+<h3>Step 2 · Part A: SQLite database <span class="tag done">Done</span></h3>
 <table>
-  <tr><td>2.1 Prompt</td><td>Review <code>AI/prompts/p2-01-schema-prompt.md</code>, send it in a <b>new, shareable</b> conversation, save the link. Iteration 1 of the log.</td></tr>
-  <tr><td>2.2 Check the answer</td><td>Against the SQL lab checklist: every resource has a table, no invented columns, every relationship is a foreign key with our ON DELETE, every value a <code>?</code>. Log each problem, how we found it, and what we asked next.</td></tr>
-  <tr><td>2.3 Files</td><td><code>migrations/001_init.sql</code>, <code>migrations/002_users.sql</code>, <code>seed.sql</code> (current demo data + 3 staff and 1 demo customer, bcrypt hashes), <code>src/db/connection.js</code> (foreign_keys on), <code>src/db/migrate.js</code>, <code>src/models/index.js</code>, one <code>&lt;resource&gt;Model.js</code> each + <code>usersModel.js</code></td></tr>
-  <tr><td>2.4 Scripts</td><td><code>npm run db:migrate</code>, <code>npm run db:reset</code> (must work on a clean clone)</td></tr>
-  <tr><td>2.5 Controllers</td><td>Switch every controller from <code>store</code> to its model, one resource at a time; dish filter and <code>/stats</code> in SQL (<code>WHERE … LIKE ?</code>, <code>GROUP BY</code>, <code>COUNT</code>); 409 on a <code>UNIQUE</code> clash; <code>GET /api/categories</code>. Then delete <code>src/data/store.js</code>.</td></tr>
-  <tr><td>Done when</td><td>The Postman collection passes against the database; data survives a restart; README updated (run steps, <code>.env</code>, <code>db:reset</code>).</td></tr>
+  <tr><td>2.1 Prompt</td><td>✔ Sent; transcript in <code>AI/evidence/E5-part-a-prompt1-transcript.txt</code>. Iteration 1 of the log. No shareable link (see section 4).</td></tr>
+  <tr><td>2.2 Check the answer</td><td>✔ Every CHECK matches the validators, every relationship is a foreign key with our ON DELETE, every value a <code>?</code>. Two problems found and logged: placeholder password hashes (as our prompt asked) and 5 invented menu items. Iteration 2.</td></tr>
+  <tr><td>2.3 Files</td><td>✔ <code>migrations/001_init.sql</code>, <code>migrations/002_users.sql</code>, <code>seed.sql</code>, <code>src/db/connection.js</code>, <code>src/db/migrate.js</code>, <code>src/db/errors.js</code>, <code>src/models/index.js</code> and 11 models (also <code>categoriesModel</code> and <code>orderItemsModel</code>)</td></tr>
+  <tr><td>2.4 Scripts</td><td>✔ <code>npm run db:migrate</code>, <code>npm run db:reset</code></td></tr>
+  <tr><td>2.5 Controllers</td><td>✔ All 8 on their model; filter and <code>/stats</code> in SQL; 409 on a <code>UNIQUE</code> clash and on deleting an ordered dish; <code>GET /api/categories</code>; <code>src/data/store.js</code> deleted.</td></tr>
+  <tr><td>Done when</td><td>✔ Postman 19/19 against the database; data survives a restart; README updated. Left for us: review the diff and commit, screenshots for E6 (section 4).</td></tr>
   <tr><td>Improves</td><td>Data is no longer lost on restart; the database rejects bad data even if a validator misses it; relationships are real; filters scale.</td></tr>
 </table>
 </div>
@@ -129,7 +137,8 @@
 <h2>4. What only we can do</h2>
 <ul class="check">
   <li>Screenshots (cropped) of the AI's answers for E1–E4: architecture, PATCH and navigation, gap analysis, optional customer accounts</li>
-  <li>Review and edit the Part A prompt, send it in a shareable conversation, keep the link</li>
+  <li>Part A: review the diff and commit it; check the date of E5; decide whether the E5 transcript is enough evidence (there is no share link); cropped screenshots for E6 (the <code>CHECK constraint failed</code> error, the seed-vs-menu comparison, the final test results)</li>
+  <li>Each member, after pulling Part A: Node 24 LTS, <code>npm install</code> (<code>npm install --ignore-scripts</code> if <code>better-sqlite3</code> fails to build), then <code>npm run db:reset</code></li>
   <li>Write in the report who led each part and who reviewed the AI's output</li>
   <li>Each member: copy <code>.env.example</code> to <code>.env</code> and set their own <code>JWT_SECRET</code> after pulling</li>
   <li>Be able to explain every line we submit: code we cannot explain counts as code we did not write</li>

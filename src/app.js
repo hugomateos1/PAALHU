@@ -5,6 +5,7 @@ import express from 'express';
 import logger from './middleware/logger.js';
 import errorHandler from './middleware/errorHandler.js';
 import chatRoutes from './routes/chat.js';
+import categoriesRoutes from './routes/categories.js';
 import dishesRoutes from './routes/dishes.js';
 import drinksRoutes from './routes/drinks.js';
 import setMenusRoutes from './routes/setMenus.js';
@@ -28,6 +29,7 @@ app.use(express.json({ limit: '16kb' }));
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/chat', chatRoutes);
 // One router per resource, each under /api/<resource>.
+app.use('/api/categories', categoriesRoutes);
 app.use('/api/dishes', dishesRoutes);
 app.use('/api/drinks', drinksRoutes);
 app.use('/api/setMenus', setMenusRoutes);

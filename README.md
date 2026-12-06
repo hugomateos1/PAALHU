@@ -1,4 +1,4 @@
-# PAALHU — Practice 1
+# PAALHU — Practice 2
 
 Authors: Hugo Mateos, Pablo Cuenllas, Álvaro Morillo.
 
@@ -9,12 +9,40 @@ the API manages the restaurant's data.
 
 ## Run it
 
-Requires Node 22.9+. Nothing else.
+Requires Node 22 or 24 (LTS). The data lives in a SQLite file, so nothing else has to be installed.
 
     npm install
-    npm start          -> open http://localhost:3000
+    cp .env.example .env      (Windows: copy .env.example .env) -> then set your own JWT_SECRET
+    npm run db:reset          -> creates the database file, runs the migrations and loads seed.sql
+    npm start                 -> open http://localhost:3000
 
-Optional: a `.env` file in the repo root with `PORT=3000` (it is git-ignored). Without it, the server uses port 3000.
+`.env` holds the settings and is never committed (`.env.example` lists them with fake values):
+
+| Variable | What it is |
+|---|---|
+| `PORT` | port of the server (3000) |
+| `DATABASE_FILE` | path of the SQLite file, e.g. `./app.db` (git-ignored, like every `*.db` file) |
+| `JWT_SECRET` | long random string that will sign the login tokens (Part B) |
+
+Database scripts:
+
+| Script | What it does |
+|---|---|
+| `npm run db:reset` | deletes the database file, runs every migration in `migrations/` and loads `seed.sql`. Use it on a fresh clone and whenever you want the demo data back. |
+| `npm run db:migrate` | runs only the migrations that have not run yet (kept in the `schema_migrations` table); the data stays |
+
+Data now survives a restart of the server. If `npm install` fails while building `better-sqlite3`
+("gyp ERR! find Python"), run `npm install --ignore-scripts`: the package already ships the compiled
+file for Windows, macOS and Linux, and some npm versions try to build it anyway.
+
+Demo accounts loaded by `seed.sql` (demo passwords, used for nothing else; login arrives in Part B):
+
+| Email | Password | Role |
+|---|---|---|
+| hugo@example.com | `paalhu-hugo-dd9b24` | staff |
+| pablo@example.com | `paalhu-pablo-de7c2d` | staff |
+| alvaro@example.com | `paalhu-alvaro-c68bcb` | staff |
+| customer@example.com | `paalhu-customer-ec10da` | customer |
 
 ## Resources
 
@@ -59,7 +87,7 @@ Unknown fields are removed and never stored. Every field is required unless the 
 | Field | Type | Rules |
 |---|---|---|
 | id | number | server-generated, ignored if sent |
-| code | string | required, `M` followed by a number, e.g. `M7` |
+| code | string | required, `M` followed by a number, e.g. `M7`; unique (a repeated code answers 409) |
 | seats | number | whole number from 1 to 10 |
 | joinable | boolean | `true` or `false` only (can be joined to the next table) |
 | active | boolean | `true` or `false` only |
@@ -70,7 +98,7 @@ Unknown fields are removed and never stored. Every field is required unless the 
 |---|---|---|
 | id | number | server-generated, ignored if sent |
 | name | string | required, 3–50 characters |
-| email | string | required, valid email address, at most 100 characters |
+| email | string | required, valid email address, at most 100 characters; unique, upper/lower case ignored (a repeated email answers 409) |
 | phone | string | required, 9 digits (spaces and a +34 prefix are accepted) |
 | newsletter | boolean | `true` or `false` only |
 
@@ -86,6 +114,8 @@ Unknown fields are removed and never stored. Every field is required unless the 
 | guests | number | whole number from 1 to 12 |
 | status | string | one of `confirmed`, `seated`, `cancelled`, `no-show` |
 | notes | string | optional, at most 500 characters |
+| tableId | number or null | read-only for now: the assigned table (`null` = none yet) |
+| userId | number or null | read-only: the account that made the booking (`null` = booked without an account) |
 
 ### orders
 
@@ -98,6 +128,7 @@ Unknown fields are removed and never stored. Every field is required unless the 
 | address | string | required when `type` is `delivery`, at most 200 characters |
 | total | number | from 0.50 to 500.00 |
 | status | string | one of `received`, `confirmed`, `ready`, `delivered`, `cancelled` |
+| userId | number or null | read-only: the account that placed the order (`null` = no account) |
 
 ### reviews
 
@@ -108,6 +139,11 @@ Unknown fields are removed and never stored. Every field is required unless the 
 | rating | number | whole number from 1 to 5 |
 | comment | string | required, 5–500 characters |
 | published | boolean | `true` or `false` only |
+| userId | number or null | read-only: the account that wrote it (`null` = no account) |
+
+The dish categories are rows of their own table, read with `GET /api/categories`.
+The database also has `order_items` (the dishes inside an order) and `users` (accounts for Part B);
+neither has endpoints yet.
 
 ## Endpoints
 
@@ -121,6 +157,10 @@ Every resource has the same five CRUD endpoints (`<resource>` = `dishes`, `drink
 | POST | /api/&lt;resource&gt; | | 201 + Location | 400 |
 | PUT | /api/&lt;resource&gt;/:id | | 200 | 400, 404 |
 | DELETE | /api/&lt;resource&gt;/:id | | 204 | 404 |
+
+`409 Conflict` where the database refuses the change: `POST`/`PUT` on `tables` with a code that
+another table has, `POST`/`PUT` on `customers` with an email that another customer has, and
+`DELETE` on a dish that is inside an order.
 
 The main resource also has:
 
@@ -148,16 +188,18 @@ Other endpoints  in the project:
 
 | Method | Path | Success | Errors |
 |---|---|---|---|
+| GET | /api/categories | 200 `[{ id, name }]`, in menu order | |
 | GET | /api/health | 200 | |
 | GET | /api/chat/status | 200 | |
 | POST | /api/chat | 200 | 400, 503 |
 
 Errors: a 400 from a validator lists every problem at once: `{ errors: [ { field, message }, … ] }`.
+A 409 has the same shape, with the field that clashes, so the forms show it under that field.
 Unknown routes answer a JSON 404. Server errors answer a JSON 500 without a stack trace.
 
 ### Examples
 
-All examples were run against a fresh server (`npm start`). The five CRUD endpoints behave the same
+All examples were run against a fresh database (`npm run db:reset`, then `npm start`). The five CRUD endpoints behave the same
 for every resource, so they are shown in full for `drinks`; after that, one body per other resource.
 
 **GET /api/drinks** → `200`
@@ -236,9 +278,9 @@ for every resource, so they are shown in full for `drinks`; after that, one body
 | setMenus | `{ "id": 1, "name": "Set menu", "price": 12.9, "service": "lunch", "weekdaysOnly": true, "active": true }` |
 | tables | `{ "id": 1, "code": "M1", "seats": 2, "joinable": true, "active": true }` |
 | customers | `{ "id": 1, "name": "Ana López", "email": "ana.lopez@example.com", "phone": "600111222", "newsletter": true }` |
-| reservations | `{ "id": 4, "name": "Laura Gómez", "phone": "611223344", "date": "2026-11-28", "time": "21:30", "guests": 3, "status": "confirmed", "notes": "" }` |
-| orders | `{ "id": 1, "name": "Lucía Martín", "phone": "600555666", "type": "delivery", "address": "Calle de Pirineos 20, 3ºB, Madrid", "total": 28.3, "status": "delivered" }` |
-| reviews | `{ "id": 1, "author": "Ana L.", "rating": 5, "comment": "The best butter chicken in Madrid. Lovely family.", "published": true }` |
+| reservations | `{ "id": 5, "name": "Laura Gómez", "phone": "611223344", "date": "2026-12-28", "time": "21:30", "guests": 3, "status": "confirmed", "notes": "", "tableId": null, "userId": null }` |
+| orders | `{ "id": 1, "name": "Lucía Martín", "phone": "600555666", "type": "delivery", "address": "Calle de Pirineos 20, 3ºB, Madrid", "total": 28.3, "status": "delivered", "userId": null }` |
+| reviews | `{ "id": 1, "author": "Ana L.", "rating": 5, "comment": "The best butter chicken in Madrid. Lovely family.", "published": true, "userId": null }` |
 
 Values are cleaned before they are stored: the reservation above was sent with `"phone": "+34 611 22 33 44"`
 and stored as `"611223344"`; a `takeaway` order sent with an address is stored with `"address": ""`.
@@ -277,16 +319,36 @@ and stored as `"611223344"`; a `takeaway` order sent with an address is stored w
 }
 ```
 
+**POST /api/tables** with `{ "code": "M7", "seats": 4, "joinable": true, "active": true }` (M7 exists) → `409`
+
+```json
+{ "errors": [ { "field": "code", "message": "There is already a table with code M7." } ] }
+```
+
+`POST /api/customers` with an email that exists (also in other case, `ANA.LOPEZ@example.com`) → `409`
+`{ "errors": [ { "field": "email", "message": "There is already a customer with this email." } ] }`.
+`DELETE /api/dishes/6` (Chicken tikka masala is in the demo order 3) → `409`
+`{ "errors": [ { "field": "id", "message": "This dish is part of an order and cannot be deleted. Mark it as not available instead." } ] }`.
+
+**GET /api/categories** → `200`
+
+```json
+[ { "id": 1, "name": "starters" }, { "id": 2, "name": "curries" }, { "id": 3, "name": "vegetarian" },
+  { "id": 4, "name": "rice" }, { "id": 5, "name": "breads" }, { "id": 6, "name": "desserts" } ]
+```
+
 ## Postman
 
 The collection `postman/paalhu.postman_collection.json` (Collection v2.1) tests the full CRUD of
 `drinks`, one invalid `POST`, the dishes filter and `/stats`.
 
-1. Start the server: `npm start`.
+1. Reset the data and start the server: `npm run db:reset`, then `npm start`.
 2. In Postman: **Import** → choose `postman/paalhu.postman_collection.json`.
 3. Open the **PAALHU API** collection → **Run** (Collection Runner) → **Run PAALHU API**.
 
-The requests run in this order and pass against a freshly started server:
+Or from a terminal with the Postman CLI: `postman collection run postman/paalhu.postman_collection.json`.
+
+The requests run in this order and pass against a freshly reset database (checked: 19 of 19 assertions):
 
 | # | Request | Expected |
 |---|---|---|
@@ -358,7 +420,7 @@ so it updates without reloading the page.
   `Number('abc')`, finds none and answers `404 { "error": "Drink not found." }`. A 400 would also be
   defensible; we chose 404 because, for the client, both mean "there is no item at this URL".
 - **Search and filter run on the server.** `GET /api/dishes?search=&category=&spiceLevel=&vegetarian=&available=`
-  filters in the controller and only sends what matches. The browser downloads less, every client
+  filters with a `WHERE … LIKE ?` in SQL (`src/models/dishesModel.js`) and only sends what matches. The browser downloads less, every client
   (website, Postman, chat) gets the same rules, and the page never needs the full list to search it.
 - **Invalid query parameters answer 400.** A category outside the list, or a flag that is not
   `true`/`false`, answers `400 { errors: [{ field, message }] }`, like an invalid body. Ignoring them
@@ -367,7 +429,7 @@ so it updates without reloading the page.
   what a `<select>` with an "All" option sends; a repeated parameter (`?category=rice&category=breads`)
   is a 400, because we would not know which one to use; unknown parameters (`?foo=bar`) are ignored,
   like unknown fields in a body.
-- **`/stats` is calculated, not stored.** It is worked out from the current dishes on every request,
+- **`/stats` is calculated, not stored.** SQL works it out (`COUNT`, `SUM`, `AVG`, `GROUP BY`) on every request,
   so it can never disagree with the data. Its route is declared before `/:id` in
   `src/routes/dishes.js`, because Express tries routes in order and `/:id` would read "stats" as an id.
 - **Validation on both sides.** The forms check the same rules as the validators first (HTML
@@ -384,9 +446,37 @@ so it updates without reloading the page.
 - **Staff pages are separate from the customer pages.** Customers do not edit tables or orders, so
   the create, edit and delete forms live under `pages/manage*.html`, linked from the home page
   footer. There is no login, as Practice 1 does not ask for one.
-- **Data in memory.** `src/data/store.js` is the only file that touches the data. Everything
-  created through the API is lost when the server restarts, which is expected for Practice 1.
+- **SQLite with `better-sqlite3`, one model per table.** Practice 1 kept the data in memory
+  (`src/data/store.js`, lost on every restart). Now `src/models/<resource>Model.js` is the only code
+  that runs SQL on its table; the controllers call the model and never write SQL. Every value goes
+  through a `?` placeholder, never pasted into the SQL text. `src/db/connection.js` opens the file
+  from `DATABASE_FILE` once and turns on `PRAGMA foreign_keys`, which SQLite leaves off by default.
+- **snake_case in the database, camelCase in the API.** Columns are `spice_level`, `weekdays_only`,
+  `table_id`…; the models rename them and turn the `0/1` columns into `true/false`, so the JSON is
+  the same as in Practice 1 and the pages and Postman did not change.
+- **Migrations, never editing the tables by hand.** `migrations/001_init.sql` creates the resource
+  tables, `002_users.sql` adds `users` and the `user_id` columns. A change to the schema is a new
+  numbered file, so every copy of the database can be brought to the same state with `db:migrate`.
+- **The database repeats the validators' rules.** Every limit is also a `CHECK` (lengths, ranges,
+  fixed lists, a real date, an address only for delivery). The validator gives the friendly 400
+  with every error; the constraint is the safety net if some code ever skips the validator.
+- **Relationships are foreign keys, and we chose what a delete does.**
+  `dishes.category_id → categories` RESTRICT (a category with dishes cannot disappear) ·
+  `order_items.order_id → orders` CASCADE (the lines go with their order) ·
+  `order_items.dish_id → dishes` RESTRICT (an ordered dish is marked unavailable, not deleted: 409) ·
+  `reservations.table_id → tables` SET NULL (removing a table keeps the booking) ·
+  `reservations.user_id`, `orders.user_id → users` SET NULL (removing an account keeps bookings and orders) ·
+  `reviews.user_id → users` CASCADE (an account's reviews go with it).
+- **409 for a clash with existing data.** A repeated table code or customer email is refused by a
+  `UNIQUE` constraint, and a dish in an order by RESTRICT. The controller catches that error and
+  answers `409` with `{ errors: [{ field, message }] }` (`src/db/errors.js`). 400 means "the request
+  is wrong"; 409 means "the request is fine, but it conflicts with what is already stored".
+- **Categories in their own table.** The category list lives in the `categories` table and is read with
+  `GET /api/categories`, so the React pages (Part C) can fill the `<select>` from the API.
+- **Seed data = the website's menu.** `seed.sql` loads exactly the 29 dishes and 5 drinks of the
+  menu page and the Practice 1 demo rows, plus the three of us as staff accounts and one demo customer
+  with a booking, an order and a review, so the foreign keys to `users` have data to show.
 
 ## AI
 
-See AI/ai-report.docx.
+Practice 1: see AI/ai-report.docx. Practice 2: AI/ai-report-p2.docx (in progress, draft in AI/ai-report-p2-draft.md).
