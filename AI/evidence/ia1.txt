@@ -1,0 +1,14 @@
+Pablo's Claude Code session (Claude Opus 5.5), Nov-Dec 2026: prompt → result
+
+1. npm/Vite errors in the React lab → the cause was Node 18; installed Node 22 with nvm (then `source ~/.bashrc`).
+2. "What is missing apart from part 6?" → audit against the PDF: Postman collection, menu/set-menu loaded from the API, search + filter, staff pages for tables/customers/reviews, README.
+3. "How do I run it?" → npm install, npm start, open localhost:3000.
+4. UI edits: home sections as disclosure triangles; nav links as yellow pill buttons with hover, then made bigger; photos moved inside About us; set-menu subtitle, line moves, bold and spacing; menu footer text moved and bolded.
+5. "Usable from the phone" → media queries only, desktop look unchanged.
+6. "Make the AI report" → AI/ai-report.docx drafted from commits; yellow placeholders left for teammates and screenshots.
+7. Detailed Postman prompt (drinks CRUD + 400 + search + stats) → postman/paalhu.postman_collection.json; 9 requests and 19 checks passed with newman on the first run.
+8. curl evidence → run the curl commands in a second terminal, not the one running the server.
+9. Menu toggles and filters → menu.js loads /api/dishes and /api/drinks; server-side filters search, category, spiceLevel, vegetarian, plus a "show spice" toggle. Allergens postponed until real data exists.
+10. "Filters don't change the menu" → removed the price filters, spice defaults to "Any level"; cause: the server needed a restart + Ctrl+Shift+R. Tested: each spice level returns the right dishes.
+11. Filters hidden behind a "▶ Filters" <details> on the right, level with "Starters".
+12. Explanations only (no code changes): every API call, the architecture and data store, how the filter works, the booking flow, the files behind /api/dishes, project progress.
