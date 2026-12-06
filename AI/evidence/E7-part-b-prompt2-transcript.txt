@@ -1,0 +1,1129 @@
+E7 · Part B prompt 2 (authentication): full transcript
+Date: 2026-12-06 · Tool: Claude Code (a fresh agent with no context from the team's planning conversation, model claude-opus-5-5)
+Sent: the text of AI/prompts/p2-02-auth-prompt.md (everything below its "---" line), preceded by one technical paragraph
+saying where to work (a scratch copy of the repo without AI/ and docs/) and where Node is.
+The agent wrote and tested the files in that copy (22 tool calls, not reproduced here); the answer below is its final message, unedited.
+
+================ MESSAGE SENT ================
+
+Working copy of the project: C:\Users\alvar\AppData\Local\Temp\claude\s\653332903720\scratchpad\paalhu-partb (write and test your files there, nowhere else). Node 24 is at C:\nvm4w\nodejs (add it to PATH in PowerShell: $env:Path = "C:\nvm4w\nodejs;$env:Path"). `npm run db:reset` rebuilds the database; `npm start` runs the server on the PORT in .env. Stop any server you start before finishing. Your final message is the answer: follow the "Output format" section exactly, including every file in full.
+
+## Role and context
+
+You are a backend developer helping a student team. We have an Express 5 API (Node 24, ES modules) for PAALHU,
+an Indian restaurant in Madrid, backed by SQLite through `better-sqlite3`. Part A is finished. Today **every route is
+open**: anyone can delete the menu. We now add sign-up, login and protected routes with `bcrypt` (^6) and
+`jsonwebtoken` (^9), both already installed. `JWT_SECRET` is in `.env` and the server starts with
+`node --env-file=.env src/server.js`, so it is available as `process.env.JWT_SECRET`.
+
+Current layout (only what matters here):
+
+```
+src/app.js                        mounts one router per resource under /api/<resource>
+src/routes/<resource>.js          path -> controller (dishes, drinks, setMenus, categories, tables, customers, reservations, orders, reviews)
+src/controllers/<resource>Controller.js   one function per endpoint
+src/validators/<resource>Validator.js     return { valid, errors: [{ field, message }], value }
+src/models/index.js               exports usersModel, reservationsModel, … (the only code that runs SQL)
+src/db/errors.js                  isUniqueError(err), conflict(field, message) -> { errors: [{ field, message }] }
+src/middleware/errorHandler.js    last middleware: errors with a .status of 400/401/404/409 -> that status + { error }
+```
+
+Request path: routes → (new) auth middleware → controllers → validators → models → database.
+
+## Our real input
+
+### users table (already exists, `migrations/002_users.sql`)
+
+```sql
+CREATE TABLE users (
+  id            INTEGER PRIMARY KEY,
+  name          TEXT NOT NULL CHECK (length(name) BETWEEN 3 AND 50),
+  email         TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length(email) >= 1),
+  password_hash TEXT NOT NULL CHECK (length(password_hash) = 60 AND password_hash GLOB '$2[aby]$[0-9][0-9]$*'),
+  role          TEXT NOT NULL CHECK (role IN ('staff', 'customer'))
+);
+ALTER TABLE reservations ADD COLUMN user_id INTEGER REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE orders       ADD COLUMN user_id INTEGER REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE reviews      ADD COLUMN user_id INTEGER REFERENCES users (id) ON DELETE CASCADE;
+```
+
+The seed has 4 accounts hashed with bcrypt cost 10: three `staff` (the team) and one `customer`.
+
+### usersModel (already exists)
+
+`findAll()`, `findById(id)` → `{ id, name, email, role }` · `findByEmail(email)` → `{ id, name, email, passwordHash, role }`
+(the only method that returns the hash) · `create({ name, email, passwordHash, role })` → `{ id, name, email, role }` ·
+`update(id, fields)` · `remove(id)`.
+
+### reservationsModel (already exists)
+
+API shape `{ id, name, phone, date, time, guests, status, notes, tableId, userId }`.
+`findAll()`, `findById(id)`, `create(fields)` (accepts `userId`), `update(id, fields)` (updates only the keys present,
+so it already works for a partial change), `remove(id)`.
+
+### Current reservation validator (the rules a PATCH must reuse)
+
+| Field | Rule |
+|---|---|
+| name | text, 3–50 characters |
+| phone | 9 digits (`cleanPhone` in `src/validators/common.js` strips spaces and a +34 prefix) |
+| date | `YYYY-MM-DD`, a real day (`isRealDate`) |
+| time | `HH:MM`, 24 h (`isTime`) |
+| guests | integer 1–12 |
+| status | one of `confirmed`, `seated`, `cancelled`, `no-show` |
+| notes | optional, at most 500 characters, '' when empty |
+
+### Who can do what (decided by the team)
+
+| Who | Can do |
+|---|---|
+| anyone (no token) | read dishes (+ filters, `/stats`), drinks, set menus, categories; read **published** reviews only; create a booking (`POST /api/reservations`) |
+| customer | the above + list, read, change (`PATCH`) and cancel (`DELETE`) **their own** bookings; a booking made while logged in is linked to them |
+| staff | everything, on every resource |
+
+Customer accounts are optional: booking and the menu keep working without logging in.
+
+### Endpoints to add or change
+
+| Method + path | Who | Answers |
+|---|---|---|
+| `POST /api/auth/signup` `{ name, email, password }` | anyone | 201 `{ token, user }` · 400 · 409 email taken |
+| `POST /api/auth/login` `{ email, password }` | anyone | 200 `{ token, user }` · 400 · 401 wrong email or password |
+| `GET /api/auth/me` | logged in | 200 `user` · 401 |
+| `POST/PUT/DELETE` on dishes, drinks, setMenus, tables, customers, orders, reviews | staff | 401 no/bad token · 403 customer |
+| `GET` on tables, customers, orders (list and by id) | staff | 401 · 403 |
+| `GET /api/reviews` | anyone / staff | anyone: only `published = true` · staff: all |
+| `POST /api/reservations` | anyone | 201; if a valid token is sent, `userId` = that user |
+| `GET /api/reservations` | logged in | staff: all · customer: only their own |
+| `GET /api/reservations/:id` | logged in | staff: any · customer: own, else 403 · 404 |
+| `PATCH /api/reservations/:id` (NEW) | logged in | change only the fields sent: `date`, `time`, `guests`, `notes` and, for staff only, `status` and `tableId`; a customer may set `status` only to `cancelled` · 200 · 400 · 403 · 404 |
+| `PUT /api/reservations/:id` | staff | as today |
+| `DELETE /api/reservations/:id` | logged in | staff: any · customer: own, else 403 · 204 · 404 |
+
+`user` in a response is always `{ id, name, email, role }`, never the hash.
+
+## Constraints
+
+- Token: JWT signed with `process.env.JWT_SECRET`, payload `{ sub: user.id, role }`, expires in `8h`, sent by the
+  client in `Authorization: Bearer <token>`. No session store, no cookies.
+- Passwords: `bcrypt.hash(password, 10)` and `bcrypt.compare`. Password rule: 8–72 characters (bcrypt ignores
+  bytes after 72). Email: required, at most 100 characters, a basic `x@y.z` shape, trimmed and lower-cased.
+- Sign-up **always** creates a `customer`. A `role` (or `id`, or `passwordHash`) in the body is ignored.
+- Login: the same 401 message for an unknown email and a wrong password, so it does not reveal which emails exist.
+- `src/middleware/auth.js` exports `requireAuth` (missing, malformed, expired or badly signed token → 401;
+  otherwise `req.user = { id, role }`), `optionalAuth` (sets `req.user` if a valid token is sent, does nothing
+  otherwise — an invalid token on an open route is ignored, not a 401) and `requireRole(role)` (→ 403).
+  Use `requireAuth` before `requireRole`, so "not logged in" is always 401 and "logged in but not allowed" is 403.
+- Before trusting the token's role, load the user with `usersModel.findById(sub)`: a deleted account → 401.
+- The owner of a booking is `req.user.id` from the token, **never** a `userId` from the body, in POST and PATCH.
+- Validation errors keep our shape: 400 `{ errors: [{ field, message }] }`; a taken email → 409 with the same shape
+  (`conflict('email', …)`). 401 and 403 answer `{ error: '…' }`. Add 403 to the known statuses in `errorHandler.js`.
+- New validators follow our pattern: return `{ valid, errors, value }`, collect **all** errors at once.
+  `validateReservationPatch(body, role)`: at least one allowed field, each checked with the same rule as above,
+  unknown fields → 400.
+- Routes stay thin: the middleware goes in the route files (`router.post('/', requireAuth, requireRole('staff'), controller.createDish)`).
+- Keep `GET /api/health` and `/api/chat/*` as they are.
+
+## What NOT to do
+
+- No `passport`, `express-session`, `cookie-parser`, refresh tokens, password reset, email verification or new tables/columns.
+- No secret, token or password written in the code or the logs; never return or log `passwordHash`.
+- Do not change the response shape of any existing endpoint for staff (the Postman collection must keep passing once it sends a staff token).
+- Do not touch `public/`, the models other than what is strictly needed, the migrations or the seed.
+
+## Output format
+
+1. **Before any code**, answer these four questions in 2–4 sentences each, and say whether you agree with the
+   choice we already made above (and why, if not):
+   1. JWT in the `Authorization` header or a session cookie, for a React app plus Postman?
+   2. Where should the React app keep the token (memory, `localStorage`, cookie) and what is the risk of each?
+   3. What is bcrypt's cost factor and is 10 right for us?
+   4. When is it 401 and when is it 403?
+2. The files, each in its own code block with its path as the title, in this order:
+   `src/middleware/auth.js`, `src/validators/authValidator.js`, `src/controllers/authController.js`,
+   `src/routes/auth.js`, the changes to `src/app.js` and `src/middleware/errorHandler.js`, then
+   `src/validators/reservationsValidator.js`, `src/controllers/reservationsController.js`,
+   `src/routes/reservations.js`, `src/controllers/reviewsController.js`, and every other route file you changed.
+3. A table: every endpoint × (no token / customer / staff) → expected status. We will test it in Postman.
+4. A list of any assumption you had to make that is not in this prompt.
+
+================ ANSWER ================
+
+## 1. Four questions, before any code
+
+**1. JWT in the `Authorization` header or a session cookie, for a React app plus Postman?**
+Use the header. You have two very different clients: a browser app and Postman. A bearer header works the same way in both. It needs no session store. It also avoids CSRF, because the browser never attaches the header on its own. A cookie session would need `express-session`, a store, CSRF protection and CORS credentials, which is a lot of work for nothing here. The cost is that a JWT cannot be revoked before it expires. Two things limit that: tokens last only 8h, and the server re-loads the user on every request, so a deleted account is locked out at once. **I agree with your choice.**
+
+**2. Where should the React app keep the token, and what is the risk of each place?**
+- **Memory** (React state or context): safest against XSS, because no other script can read it later. But the user is logged out on every reload or new tab.
+- **`localStorage`**: survives reloads. But any XSS (a bad npm package, unescaped HTML) can read it and send it away.
+- **Cookie**: only an `HttpOnly` cookie is safe from JavaScript. That means the server sets it, which brings back CSRF and is outside what you decided.
+
+For a student project, `localStorage` with an 8h token is acceptable if you never render user text as raw HTML (`dangerouslySetInnerHTML`). Memory is better if you can live with logging in again after a reload. Your setup works with either.
+
+**3. What is bcrypt's cost factor, and is 10 right for us?**
+The cost is the log2 of the number of rounds: each +1 doubles the time to hash and to guess. Cost 10 takes about 50–100 ms per hash on a laptop. Users don't notice that, but it slows offline guessing a lot. 10 is the library default and still reasonable for a small restaurant site. 12 is the usual advice for new systems if your server can take ~250 ms per login. **I agree with 10**, and it matches the seed hashes. It is a single constant (`BCRYPT_COST`) in `authController.js`. Old hashes keep working if you raise it later, because each hash stores its own cost.
+
+**4. When is it 401 and when is it 403?**
+- **401 Unauthorized**: "I don't know who you are." The token is missing, malformed, expired, badly signed, or belongs to a deleted account. A wrong password at login is also 401.
+- **403 Forbidden**: "I know who you are, and you may not do this." A customer calling a staff route, or opening someone else's booking.
+
+That is why `requireAuth` always runs before `requireRole`. **I agree with your choice.**
+
+## 2. Files
+
+I tested all of this on the working copy (`C:\Users\alvar\AppData\Local\Temp\claude\s\653332903720\scratchpad\paalhu-partb`):
+- About 55 scripted requests against a running server all gave the expected status.
+- Extra token checks: expired, deleted user, forged role, wrong secret, `alg: none` and a lower-case `bearer` scheme.
+- The Postman collection passes with a staff bearer token: 9 requests, 19 assertions, 0 failures.
+
+**Before running it in the real repo, note one difference.** `src/middleware/errorHandler.js` there is not what the prompt describes. It also handles a `ValidationError` from `src/validators.js`. I kept that and only added 403. The working copy had no `.claude/skills`, which the chat controller imports, so I copied them in to start the server and removed them afterwards. The server is stopped and the database has been reset to the seed.
+
+### `src/middleware/auth.js`
+```js
+// Authentication and authorisation. A JWT in "Authorization: Bearer <token>" says who the user is.
+//   requireAuth        no / malformed / expired / badly signed token, or a deleted account -> 401
+//   optionalAuth       a valid token sets req.user; anything else is ignored (open routes)
+//   requireRole(role)  logged in but not that role -> 403. Always AFTER requireAuth.
+// On success req.user = { id, role }. The role comes from the database, not from the token,
+// so a user whose role changed (or whose account was deleted) cannot keep using an old token.
+import jwt from 'jsonwebtoken';
+import { usersModel } from '../models/index.js';
+
+const SECRET = process.env.JWT_SECRET;
+// Without a secret anyone could forge tokens: refuse to start instead of running unprotected.
+if (!SECRET) throw new Error('JWT_SECRET is missing. Copy .env.example to .env and set it.');
+
+const TOKEN_LIFETIME = '8h';
+
+// An Error that errorHandler turns into res.status(status).json({ error: message }).
+export function httpError(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+// Payload { sub: user id, role }, signed with HS256, valid for 8 hours.
+export function signToken(user) {
+  return jwt.sign({ sub: user.id, role: user.role }, SECRET, { expiresIn: TOKEN_LIFETIME, algorithm: 'HS256' });
+}
+
+// The user behind the request's token, or null if there is no usable token.
+// Never throws: the caller decides whether "no user" is a 401 or simply anonymous.
+function userFromRequest(req) {
+  const match = /^Bearer\s+(\S+)$/i.exec(req.get('Authorization') ?? ''); // the scheme name is case-insensitive
+  if (!match) return null;
+  let payload;
+  try {
+    // algorithms is fixed so a token cannot choose a weaker one (e.g. "none").
+    payload = jwt.verify(match[1], SECRET, { algorithms: ['HS256'] });
+  } catch {
+    return null; // expired, badly signed or not a JWT at all
+  }
+  if (!Number.isInteger(payload.sub)) return null;
+  const user = usersModel.findById(payload.sub); // deleted account -> null
+  return user ? { id: user.id, role: user.role } : null;
+}
+
+export function requireAuth(req, res, next) {
+  const user = userFromRequest(req);
+  if (!user) return next(httpError(401, 'You must log in to do this.'));
+  req.user = user;
+  next();
+}
+
+export function optionalAuth(req, res, next) {
+  const user = userFromRequest(req);
+  if (user) req.user = user;
+  next();
+}
+
+export function requireRole(role) {
+  return (req, res, next) => {
+    if (!req.user) return next(httpError(401, 'You must log in to do this.'));
+    if (req.user.role !== role) return next(httpError(403, 'You do not have permission to do this.'));
+    next();
+  };
+}
+
+// The same pair for every staff-only route: "not logged in" -> 401, "not staff" -> 403.
+export const staffOnly = [requireAuth, requireRole('staff')];
+```
+
+### `src/validators/authValidator.js`
+```js
+// Validators for sign-up and login. Same pattern as the other validators:
+// they collect ALL the problems at once and return { valid, errors: [{ field, message }], value }.
+// value holds only the allowed fields, so a role, id or passwordHash in the body never gets through.
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; // basic x@y.z
+
+// email: required, trimmed and lower-cased, at most 100 characters, x@y.z
+function readEmail(raw, errors) {
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (email.length === 0 || email.length > 100 || !EMAIL_SHAPE.test(email)) {
+    errors.push({ field: 'email', message: 'Email is required, must look like name@example.com and have at most 100 characters.' });
+  }
+  return email;
+}
+
+// POST /api/auth/signup { name, email, password }
+export function validateSignup(body) {
+  const b = body ?? {};
+  const errors = [];
+
+  // name: text, 3 to 50 characters (same rule as the users table)
+  if (typeof b.name !== 'string' || b.name.trim().length < 3 || b.name.trim().length > 50) {
+    errors.push({ field: 'name', message: 'Name is required and must have 3 to 50 characters.' });
+  }
+
+  const email = readEmail(b.email, errors);
+
+  // password: 8 to 72 characters. bcrypt only uses the first 72 BYTES, so the limit is checked
+  // in bytes too (an accented letter takes 2). Not trimmed: spaces are part of the password.
+  if (typeof b.password !== 'string' || b.password.length < 8 || Buffer.byteLength(b.password, 'utf8') > 72) {
+    errors.push({ field: 'password', message: 'Password is required and must have 8 to 72 characters.' });
+  }
+
+  if (errors.length > 0) return { valid: false, errors, value: null };
+  return { valid: true, errors: [], value: { name: b.name.trim(), email, password: b.password } };
+}
+
+// POST /api/auth/login { email, password }
+// Only checks that both are there: a wrong one is a 401, decided by the controller.
+export function validateLogin(body) {
+  const b = body ?? {};
+  const errors = [];
+
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+  if (email.length === 0) errors.push({ field: 'email', message: 'Email is required.' });
+  if (typeof b.password !== 'string' || b.password.length === 0) {
+    errors.push({ field: 'password', message: 'Password is required.' });
+  }
+
+  if (errors.length > 0) return { valid: false, errors, value: null };
+  return { valid: true, errors: [], value: { email, password: b.password } };
+}
+```
+
+### `src/controllers/authController.js`
+```js
+// Auth controller: sign-up, login and "who am I". Passwords are hashed with bcrypt here,
+// before the model, so the model only ever sees a hash. The hash is never sent or logged.
+import crypto from 'node:crypto';
+import bcrypt from 'bcrypt';
+import { usersModel } from '../models/index.js';
+import { validateSignup, validateLogin } from '../validators/authValidator.js';
+import { isUniqueError, conflict } from '../db/errors.js';
+import { signToken } from '../middleware/auth.js';
+
+const BCRYPT_COST = 10;
+const emailTaken = conflict('email', 'An account with this email already exists.');
+const badLogin = { error: 'Wrong email or password.' };
+
+// For an unknown email, login still runs one bcrypt.compare against this throwaway hash,
+// so the answer takes as long as for a wrong password and the timing does not reveal which emails exist.
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), BCRYPT_COST);
+
+// POST /api/auth/signup -> 201 { token, user }, 400 with every error, 409 email taken
+// Always creates a customer: role, id or passwordHash in the body are ignored by the validator.
+export async function signup(req, res) {
+  const result = validateSignup(req.body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  const { name, email, password } = result.value;
+  if (usersModel.findByEmail(email)) return res.status(409).json(emailTaken);
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  try {
+    const user = usersModel.create({ name, email, passwordHash, role: 'customer' });
+    res.status(201).json({ token: signToken(user), user });
+  } catch (err) {
+    // Two sign-ups with the same email at the same moment: the UNIQUE index stops the second one.
+    if (isUniqueError(err)) return res.status(409).json(emailTaken);
+    throw err;
+  }
+}
+
+// POST /api/auth/login -> 200 { token, user }, 400, 401 (same message for unknown email and wrong password)
+export async function login(req, res) {
+  const result = validateLogin(req.body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  const { email, password } = result.value;
+  const found = usersModel.findByEmail(email);
+  const ok = await bcrypt.compare(password, found ? found.passwordHash : DUMMY_HASH);
+  if (!found || !ok) return res.status(401).json(badLogin);
+
+  const user = { id: found.id, name: found.name, email: found.email, role: found.role }; // without the hash
+  res.json({ token: signToken(user), user });
+}
+
+// GET /api/auth/me -> 200 user (requireAuth already checked that the account exists)
+export function me(req, res) {
+  res.json(usersModel.findById(req.user.id));
+}
+```
+
+### `src/routes/auth.js`
+```js
+// Auth routes: path -> controller. Mounted on /api/auth in app.js.
+import express from 'express';
+import * as controller from '../controllers/authController.js';
+import { requireAuth } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.post('/signup', controller.signup);
+router.post('/login', controller.login);
+router.get('/me', requireAuth, controller.me);
+
+export default router;
+```
+
+### `src/app.js` (changes only: 1 import + 1 mount; everything else unchanged)
+```js
+import chatRoutes from './routes/chat.js';
+import authRoutes from './routes/auth.js';          // NEW
+// ...
+app.use('/api/chat', chatRoutes);
+// Sign-up, login and the current user. Which routes need a token is decided in each route file.
+app.use('/api/auth', authRoutes);                     // NEW
+// One router per resource, each under /api/<resource>.
+app.use('/api/categories', categoriesRoutes);
+```
+
+### `src/middleware/errorHandler.js` (full file; only line 2 and `KNOWN` changed)
+```js
+// The only place where errors become HTTP answers. Always { error, field? }.
+//   ValidationError -> 400 · no login -> 401 · logged in but not allowed -> 403 · not found -> 404 · no room / status not allowed -> 409 · anything else -> 500
+// Validators throw ValidationError; models (step 3) and auth (step 4) throw errors that carry their own `status`.
+import { ValidationError } from '../validators.js';
+
+const KNOWN = new Set([400, 401, 403, 404, 409]);
+
+export default function errorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
+  if (err instanceof ValidationError) return res.status(400).json({ error: err.message, ...(err.field && { field: err.field }) });
+  // express.json(): malformed JSON or a body over the limit.
+  if (err.type?.startsWith('entity.') || err.type === 'charset.unsupported') return res.status(400).json({ error: 'Invalid request.' });
+  if (KNOWN.has(err.status)) return res.status(err.status).json({ error: err.message, ...(err.field && { field: err.field }) });
+  // Internal details (stack, file paths) stay in the server log.
+  console.error(err);
+  res.status(500).json({ error: 'Server error.' });
+}
+```
+
+### `src/validators/reservationsValidator.js` (full file: `validateReservation` is unchanged, `validateReservationPatch` is appended)
+```js
+// Validator for reservations. Checks every field of the body and collects ALL the problems at once.
+// Returns { valid, errors: [{ field, message }], value } (value = only the allowed fields).
+// It checks the format only: whether the restaurant is open or a table is free is not checked here.
+import { cleanPhone, isRealDate, isTime } from './common.js';
+
+export const RESERVATION_STATUSES = ['confirmed', 'seated', 'cancelled', 'no-show'];
+
+export function validateReservation(body) {
+  const b = body ?? {};
+  const errors = [];
+
+  // name: text, 3 to 50 characters (the person who books)
+  if (typeof b.name !== 'string' || b.name.trim().length < 3 || b.name.trim().length > 50) {
+    errors.push({ field: 'name', message: 'Name is required and must have 3 to 50 characters.' });
+  }
+
+  // phone: 9 digits
+  const phone = cleanPhone(b.phone);
+  if (!phone) {
+    errors.push({ field: 'phone', message: 'Phone must have 9 digits.' });
+  }
+
+  // date: YYYY-MM-DD, a day that exists
+  if (!isRealDate(b.date)) {
+    errors.push({ field: 'date', message: 'Date must be a real date written as YYYY-MM-DD.' });
+  }
+
+  // time: HH:MM, 24 h
+  if (!isTime(b.time)) {
+    errors.push({ field: 'time', message: 'Time must be written as HH:MM (24 h).' });
+  }
+
+  // guests: whole number from 1 to 12
+  if (!Number.isInteger(b.guests) || b.guests < 1 || b.guests > 12) {
+    errors.push({ field: 'guests', message: 'Guests must be a whole number from 1 to 12.' });
+  }
+
+  // status: one of the fixed list
+  if (!RESERVATION_STATUSES.includes(b.status)) {
+    errors.push({ field: 'status', message: `Status must be one of: ${RESERVATION_STATUSES.join(', ')}.` });
+  }
+
+  // notes: optional; missing -> '', otherwise text of at most 500 characters
+  let notes = '';
+  if (b.notes !== undefined && b.notes !== null) {
+    if (typeof b.notes !== 'string' || b.notes.trim().length > 500) {
+      errors.push({ field: 'notes', message: 'Notes must be text of at most 500 characters.' });
+    } else {
+      notes = b.notes.trim();
+    }
+  }
+
+  if (errors.length > 0) {
+    return { valid: false, errors, value: null };
+  }
+
+  const value = {
+    name: b.name.trim(),
+    phone,
+    date: b.date,
+    time: b.time,
+    guests: b.guests,
+    status: b.status,
+    notes,
+  };
+  return { valid: true, errors: [], value };
+}
+
+// ---------- PATCH /api/reservations/:id ----------
+// Changes only the fields that are sent. Each one is checked with the same rule as above.
+//   anyone logged in: date, time, guests, notes, and status but only to 'cancelled'
+//   staff also:       any status, tableId (a table id, or null to unassign it)
+// name, phone, userId, id or any other field -> 400, so a typo is never silently ignored
+// and the owner of a booking can never be changed from the body.
+// Returns { valid, errors, value } with value = only the fields to update.
+const PATCH_FIELDS = ['date', 'time', 'guests', 'notes', 'status', 'tableId'];
+
+export function validateReservationPatch(body, role) {
+  const errors = [];
+  const value = {};
+  const isStaff = role === 'staff';
+
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return { valid: false, errors: [{ field: 'body', message: 'The body must be a JSON object.' }], value: null };
+  }
+
+  for (const key of Object.keys(body)) {
+    if (!PATCH_FIELDS.includes(key)) {
+      errors.push({ field: key, message: `"${key}" cannot be changed here. Allowed: ${PATCH_FIELDS.join(', ')}.` });
+    }
+  }
+  if (!PATCH_FIELDS.some(key => key in body)) {
+    errors.push({ field: 'body', message: `Send at least one of: ${PATCH_FIELDS.join(', ')}.` });
+  }
+
+  if ('date' in body) {
+    if (!isRealDate(body.date)) errors.push({ field: 'date', message: 'Date must be a real date written as YYYY-MM-DD.' });
+    else value.date = body.date;
+  }
+
+  if ('time' in body) {
+    if (!isTime(body.time)) errors.push({ field: 'time', message: 'Time must be written as HH:MM (24 h).' });
+    else value.time = body.time;
+  }
+
+  if ('guests' in body) {
+    if (!Number.isInteger(body.guests) || body.guests < 1 || body.guests > 12) {
+      errors.push({ field: 'guests', message: 'Guests must be a whole number from 1 to 12.' });
+    } else value.guests = body.guests;
+  }
+
+  // notes: null or '' empties them, as in validateReservation
+  if ('notes' in body) {
+    if (body.notes === null) value.notes = '';
+    else if (typeof body.notes !== 'string' || body.notes.trim().length > 500) {
+      errors.push({ field: 'notes', message: 'Notes must be text of at most 500 characters.' });
+    } else value.notes = body.notes.trim();
+  }
+
+  if ('status' in body) {
+    if (!RESERVATION_STATUSES.includes(body.status)) {
+      errors.push({ field: 'status', message: `Status must be one of: ${RESERVATION_STATUSES.join(', ')}.` });
+    } else if (!isStaff && body.status !== 'cancelled') {
+      errors.push({ field: 'status', message: 'You can only change the status to cancelled.' });
+    } else value.status = body.status;
+  }
+
+  if ('tableId' in body) {
+    if (!isStaff) {
+      errors.push({ field: 'tableId', message: 'Only staff can assign a table.' });
+    } else if (body.tableId !== null && (!Number.isInteger(body.tableId) || body.tableId < 1)) {
+      errors.push({ field: 'tableId', message: 'tableId must be the id of a table (a whole number from 1), or null.' });
+    } else value.tableId = body.tableId;
+  }
+
+  if (errors.length > 0) return { valid: false, errors, value: null };
+  return { valid: true, errors: [], value };
+}
+```
+
+### `src/controllers/reservationsController.js`
+```js
+// Reservations controller: one function per endpoint. Same pattern as dishesController.js.
+// Who may do what (the routes already checked "logged in" / "staff"):
+//   staff     every booking
+//   customer  only the bookings whose userId is their own id (from the token, never from the body)
+//   anyone    can create a booking; with a valid token it is linked to that user
+import { reservationsModel } from '../models/index.js';
+import { validateReservation, validateReservationPatch } from '../validators/reservationsValidator.js';
+import { isForeignKeyError } from '../db/errors.js';
+
+const notFound = { error: 'Reservation not found.' };
+const notYours = { error: 'You can only see and change your own bookings.' };
+
+const canAccess = (user, reservation) => user.role === 'staff' || reservation.userId === user.id;
+
+// Loads the booking in :id and checks that req.user may use it.
+// Answers 404 / 403 itself and returns null, or returns the booking.
+function findOwnReservation(req, res) {
+  const reservation = reservationsModel.findById(Number(req.params.id));
+  if (!reservation) {
+    res.status(404).json(notFound);
+    return null;
+  }
+  if (!canAccess(req.user, reservation)) {
+    res.status(403).json(notYours);
+    return null;
+  }
+  return reservation;
+}
+
+// GET /api/reservations -> 200: staff every reservation, customer only their own
+export function listReservations(req, res) {
+  const all = reservationsModel.findAll();
+  res.json(req.user.role === 'staff' ? all : all.filter(r => r.userId === req.user.id));
+}
+
+// GET /api/reservations/:id -> 200, 403 (a customer, someone else's booking), or 404
+export function getReservation(req, res) {
+  const reservation = findOwnReservation(req, res);
+  if (reservation) res.json(reservation);
+}
+
+// POST /api/reservations -> 201 + Location, or 400 with every error
+// The validator drops any userId in the body; the owner is the logged-in user (optionalAuth) or nobody.
+export function createReservation(req, res) {
+  const result = validateReservation(req.body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  const reservation = reservationsModel.create({ ...result.value, userId: req.user?.id ?? null });
+  res.status(201).location(`/api/reservations/${reservation.id}`).json(reservation);
+}
+
+// PUT /api/reservations/:id (staff) -> 200, 404 or 400
+export function replaceReservation(req, res) {
+  const id = Number(req.params.id);
+  if (!reservationsModel.findById(id)) return res.status(404).json(notFound);
+
+  const result = validateReservation(req.body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  res.json(reservationsModel.update(id, result.value));
+}
+
+// PATCH /api/reservations/:id -> 200 with the booking, 400 with every error, 403, or 404
+// 404 and 403 come first, so a customer learns nothing about someone else's booking from the 400s.
+export function patchReservation(req, res) {
+  const reservation = findOwnReservation(req, res);
+  if (!reservation) return;
+
+  const result = validateReservationPatch(req.body, req.user.role);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  try {
+    res.json(reservationsModel.update(reservation.id, result.value));
+  } catch (err) {
+    // tableId of a table that does not exist
+    if (isForeignKeyError(err)) {
+      return res.status(400).json({ errors: [{ field: 'tableId', message: 'There is no table with this id.' }] });
+    }
+    throw err;
+  }
+}
+
+// DELETE /api/reservations/:id -> 204, 403 (a customer, someone else's booking), or 404
+export function deleteReservation(req, res) {
+  const reservation = findOwnReservation(req, res);
+  if (!reservation) return;
+  reservationsModel.remove(reservation.id);
+  res.status(204).end();
+}
+```
+
+### `src/routes/reservations.js`
+```js
+// Reservations routes: path -> controller. Mounted on /api/reservations in app.js.
+// Booking stays open to everyone; reading and changing need a login (ownership is checked in the controller).
+import express from 'express';
+import * as controller from '../controllers/reservationsController.js';
+import { requireAuth, optionalAuth, staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', requireAuth, controller.listReservations);
+router.get('/:id', requireAuth, controller.getReservation);
+router.post('/', optionalAuth, controller.createReservation);
+router.put('/:id', staffOnly, controller.replaceReservation);
+router.patch('/:id', requireAuth, controller.patchReservation);
+router.delete('/:id', requireAuth, controller.deleteReservation);
+
+export default router;
+```
+
+### `src/controllers/reviewsController.js`
+```js
+// Reviews controller: one function per endpoint. Same pattern as dishesController.js.
+// Staff see every review; everyone else (no token or a customer) only the published ones.
+import { reviewsModel } from '../models/index.js';
+import { validateReview } from '../validators/reviewsValidator.js';
+
+const isStaff = req => req.user?.role === 'staff';
+const notFound = { error: 'Review not found.' };
+
+// GET /api/reviews -> 200: staff every review, anyone else only published = true
+export function listReviews(req, res) {
+  const all = reviewsModel.findAll();
+  res.json(isStaff(req) ? all : all.filter(review => review.published));
+}
+
+// GET /api/reviews/:id -> 200, or 404 (also for an unpublished review if you are not staff,
+// so its existence is not revealed)
+export function getReview(req, res) {
+  const review = reviewsModel.findById(Number(req.params.id));
+  if (!review || (!review.published && !isStaff(req))) return res.status(404).json(notFound);
+  res.json(review);
+}
+
+// POST /api/reviews (staff) -> 201 + Location, or 400 with every error
+export function createReview(req, res) {
+  const result = validateReview(req.body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  const review = reviewsModel.create(result.value);
+  res.status(201).location(`/api/reviews/${review.id}`).json(review);
+}
+
+// PUT /api/reviews/:id (staff) -> 200, 404 or 400
+export function replaceReview(req, res) {
+  const id = Number(req.params.id);
+  if (!reviewsModel.findById(id)) return res.status(404).json(notFound);
+
+  const result = validateReview(req.body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  res.json(reviewsModel.update(id, result.value));
+}
+
+// DELETE /api/reviews/:id (staff) -> 204, or 404
+export function deleteReview(req, res) {
+  const deleted = reviewsModel.remove(Number(req.params.id));
+  if (!deleted) return res.status(404).json(notFound);
+  res.status(204).end();
+}
+```
+
+### `src/routes/reviews.js`
+```js
+// Reviews routes: path -> controller. Mounted on /api/reviews in app.js.
+// Anyone reads the published reviews (staff see all, decided in the controller); writing is staff only.
+import express from 'express';
+import * as controller from '../controllers/reviewsController.js';
+import { optionalAuth, staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', optionalAuth, controller.listReviews);
+router.get('/:id', optionalAuth, controller.getReview);
+router.post('/', staffOnly, controller.createReview);
+router.put('/:id', staffOnly, controller.replaceReview);
+router.delete('/:id', staffOnly, controller.deleteReview);
+
+export default router;
+```
+
+### `src/routes/dishes.js`
+```js
+// Dishes routes: path -> controller. Mounted on /api/dishes in app.js, so "/" here is /api/dishes.
+// Reading the menu is open; changing it is staff only.
+import express from 'express';
+import * as controller from '../controllers/dishesController.js';
+import { staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', controller.listDishes); // also ?search=&category=&vegetarian=&available=
+// /stats must be declared BEFORE /:id: Express tries routes in order, and /:id would read "stats" as an id.
+router.get('/stats', controller.getDishStats);
+router.get('/:id', controller.getDish);
+router.post('/', staffOnly, controller.createDish);
+router.put('/:id', staffOnly, controller.replaceDish);
+router.delete('/:id', staffOnly, controller.deleteDish);
+
+export default router;
+```
+
+### `src/routes/drinks.js`
+```js
+// Drinks routes: path -> controller. Mounted on /api/drinks in app.js.
+// Reading the menu is open; changing it is staff only.
+import express from 'express';
+import * as controller from '../controllers/drinksController.js';
+import { staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', controller.listDrinks);
+router.get('/:id', controller.getDrink);
+router.post('/', staffOnly, controller.createDrink);
+router.put('/:id', staffOnly, controller.replaceDrink);
+router.delete('/:id', staffOnly, controller.deleteDrink);
+
+export default router;
+```
+
+### `src/routes/setMenus.js`
+```js
+// Set menus routes: path -> controller. Mounted on /api/setMenus in app.js.
+// Reading the menu is open; changing it is staff only.
+import express from 'express';
+import * as controller from '../controllers/setMenusController.js';
+import { staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', controller.listSetMenus);
+router.get('/:id', controller.getSetMenu);
+router.post('/', staffOnly, controller.createSetMenu);
+router.put('/:id', staffOnly, controller.replaceSetMenu);
+router.delete('/:id', staffOnly, controller.deleteSetMenu);
+
+export default router;
+```
+
+### `src/routes/tables.js`
+```js
+// Tables routes: path -> controller. Mounted on /api/tables in app.js.
+// Staff only, every route.
+import express from 'express';
+import * as controller from '../controllers/tablesController.js';
+import { staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', staffOnly, controller.listTables);
+router.get('/:id', staffOnly, controller.getTable);
+router.post('/', staffOnly, controller.createTable);
+router.put('/:id', staffOnly, controller.replaceTable);
+router.delete('/:id', staffOnly, controller.deleteTable);
+
+export default router;
+```
+
+### `src/routes/customers.js`
+```js
+// Customers routes: path -> controller. Mounted on /api/customers in app.js.
+// Staff only, every route.
+import express from 'express';
+import * as controller from '../controllers/customersController.js';
+import { staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', staffOnly, controller.listCustomers);
+router.get('/:id', staffOnly, controller.getCustomer);
+router.post('/', staffOnly, controller.createCustomer);
+router.put('/:id', staffOnly, controller.replaceCustomer);
+router.delete('/:id', staffOnly, controller.deleteCustomer);
+
+export default router;
+```
+
+### `src/routes/orders.js`
+```js
+// Orders routes: path -> controller. Mounted on /api/orders in app.js.
+// Staff only, every route.
+import express from 'express';
+import * as controller from '../controllers/ordersController.js';
+import { staffOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', staffOnly, controller.listOrders);
+router.get('/:id', staffOnly, controller.getOrder);
+router.post('/', staffOnly, controller.createOrder);
+router.put('/:id', staffOnly, controller.replaceOrder);
+router.delete('/:id', staffOnly, controller.deleteOrder);
+
+export default router;
+```
+
+Not changed: `categories.js` (it only has a GET), `chat.js`, `/api/health`, models, migrations, seed, `public/`.
+
+## 3. Expected status per endpoint
+
+"ok" stands for the endpoint's normal success code with a valid body: 200, 201 or 204. A staff 400 or 404 is the controller's usual answer and means auth let the request through.
+
+| Endpoint | No token | Customer | Staff |
+|---|---|---|---|
+| POST /api/auth/signup (valid / bad / taken email) | 201 / 400 / 409 | same (the token is ignored) | same |
+| POST /api/auth/login (ok / missing field / wrong) | 200 / 400 / 401 | same | same |
+| GET /api/auth/me | 401 | 200 | 200 |
+| GET /api/health, /api/chat/status | 200 | 200 | 200 |
+| GET /api/dishes, /dishes/stats, /dishes/:id | 200 (404 unknown id) | 200 | 200 |
+| GET /api/drinks, /drinks/:id · /setMenus, /setMenus/:id · /categories | 200 | 200 | 200 |
+| POST / PUT / DELETE dishes, drinks, setMenus | 401 | 403 | 201 / 200 / 204 (400, 404, 409 as before) |
+| GET /api/tables, /tables/:id | 401 | 403 | 200 (404) |
+| GET /api/customers, /customers/:id | 401 | 403 | 200 (404) |
+| GET /api/orders, /orders/:id | 401 | 403 | 200 (404) |
+| POST / PUT / DELETE tables, customers, orders | 401 | 403 | 201 / 200 / 204 |
+| GET /api/reviews | 200, published only (ids 1, 2) | 200, published only | 200, all (1–4) |
+| GET /api/reviews/:id | published 200 · unpublished 404 | same as no token | 200 any (404 unknown) |
+| POST / PUT / DELETE /api/reviews | 401 | 403 | 201 / 200 / 204 |
+| POST /api/reservations | 201, userId null (400 bad body) | 201, userId = their id | 201, userId = staff id |
+| POST /api/reservations with an invalid token | 201, userId null (not 401) | — | — |
+| GET /api/reservations | 401 | 200, only their own (seed: id 4) | 200, all |
+| GET /api/reservations/:id | 401 | own 200 · other 403 · unknown 404 | 200 / 404 |
+| PATCH /api/reservations/:id `{guests:3}` | 401 | own 200 · other 403 · unknown 404 | 200 / 404 |
+| PATCH `{status:"cancelled"}` | 401 | own 200 | 200 |
+| PATCH `{status:"seated"}` or `{tableId:2}` | 401 | own 400 | 200 |
+| PATCH `{tableId:999}` | 401 | own 400 | 400 (no such table) |
+| PATCH `{}` / `{name:"x"}` / `{userId:1}` / `{guests:30}` | 401 | own 400 | 400 |
+| PUT /api/reservations/:id | 401 | 403 | 200 / 400 / 404 |
+| DELETE /api/reservations/:id | 401 | own 204 · other 403 · unknown 404 | 204 / 404 |
+| Any protected route with an expired, wrong-secret or deleted-user token | 401 | — | — |
+
+Seed logins: staff `hugo@example.com` / `paalhu-hugo-dd9b24`, customer `customer@example.com` / `paalhu-customer-ec10da`. Its booking is id 4.
+
+## 4. Assumptions not in the prompt
+
+1. **`staffOnly` helper.** `auth.js` exports `staffOnly = [requireAuth, requireRole('staff')]`. Express accepts an array of handlers, so route lines read `router.post('/', staffOnly, ...)` and do exactly what you asked. If you want the two names written out on each line, swap `staffOnly` for `requireAuth, requireRole('staff')`.
+2. **A customer sending a staff-only PATCH field is a 400, not a 403.** This covers `tableId`, or a `status` other than `cancelled`. The reason is that `validateReservationPatch(body, role)` decides which fields are allowed for each role. 403 is kept for "not your booking". The order of checks is 404, then 403, then 400.
+3. **Role comes from the database, not the token.** If a user's role changes, the database wins. Payloads with a non-integer `sub` are 401.
+4. **Password limit is checked in bytes.** The upper limit is 72 UTF-8 bytes, so a password of 72 accented letters is rejected even though it has 72 characters. The minimum is 8 characters. Passwords are not trimmed.
+5. **Login validation is light.** It only checks that email and password are present (400 if not). It does not apply the sign-up format rules, so a badly shaped email is a 401, not a 400. For unknown emails it still runs a bcrypt compare against a dummy hash made at startup, so response time doesn't reveal which emails exist.
+6. **Sign-up 409 reveals that an email is registered.** You asked for this. Rate-limiting signup and login would reduce the leak, but it is out of scope.
+7. **Unpublished reviews are a 404 for non-staff** in `GET /api/reviews/:id`, not a 403, so their existence is hidden. Customers see reviews exactly like anonymous users.
+8. **Customer filtering is done in the controller.** Customer booking lists filter `findAll()` there, so no model was changed. Add a `findByUserId` to the model if the table grows.
+9. **PATCH details.** `tableId: null` unassigns the table. `notes: null` empties the notes. A table that doesn't exist answers 400 `{ errors: [{ field: 'tableId' }] }`. A customer can still edit or cancel their own booking whatever its current status (seated, no-show, cancelled). Say if you want to block that.
+10. **Customer DELETE really deletes the row**, as the table says. Staff can no longer see it afterwards. `PATCH {status:"cancelled"}` is the softer option if you'd rather the front end used it.
+11. **Things you may want to tighten later (not changed):**
+    - `POST /api/reservations` still uses the old validator, so anonymous callers must send a `status` and can send `seated`. A later step should force `status = 'confirmed'` for non-staff.
+    - The chat booking flow is unchanged and still creates bookings without a `userId`.
+12. **The server refuses to start without `JWT_SECRET`.** `auth.js` throws on load if it is missing.
+
+
+================ ITERATION 2 · MESSAGE SENT (same conversation) ================
+Date: 2026-12-06
+
+Thanks. We reviewed your answer and want three changes, in the same working copy:
+
+1. POST /api/reservations: when the caller is not staff (no token or a customer), the `status` in the body is ignored and the booking is always created as `confirmed`; a missing `status` must not be a 400 for them. Staff keep sending any status as today. (Your assumption 11 was right: our prompt did not say this, and today anyone can create a booking that is already `seated`.)
+2. A customer may PATCH or DELETE their own booking only while its status is `confirmed`. Otherwise answer 409 with our shape `{ errors: [{ field: 'status', message: '…' }] }`. Order of checks: 404, 403, 409, 400. Staff are not limited.
+3. Customer booking lists: add `findByUserId(userId)` to `src/models/reservationsModel.js` (SQL `WHERE user_id = ?`, same SELECT and ORDER BY) and use it in `listReservations` instead of filtering `findAll()` in JavaScript. In Part A we decided filters run in SQL.
+
+Keep everything else as it is. Test again (the cases you already ran plus these), run `npm run db:reset` at the end and stop the server.
+
+Output: each changed file in full, in its own code block with its path as the title; then the rows of your status table that changed; then any new assumption.
+
+Address this before completing your current task.
+
+================ ITERATION 2 · ANSWER ================
+
+I made all three changes in the working copy (`C:\Users\alvar\AppData\Local\Temp\claude\s\653332903720\scratchpad\paalhu-partb`). Only two files changed: `src/models/reservationsModel.js` and `src/controllers/reservationsController.js`.
+
+I re-ran every earlier case plus the new ones against a running server, and all gave the expected status. The Postman collection still passes with a staff token (9 requests, 19 assertions, 0 failures). At the end I ran `npm run db:reset`, stopped the server, and removed the temporary `.claude/skills` copy and the test scripts.
+
+## Changed files
+
+### `src/models/reservationsModel.js`
+```js
+// Reservations model: the only code that runs SQL on the reservations table.
+// API { id, name, phone, date, time, guests, status, notes, tableId, userId }
+// <-> table_id, user_id (NULL = no table assigned yet / booked without an account).
+
+const SELECT = `
+  SELECT id, name, phone, date, time, guests, status, notes,
+         table_id AS tableId, user_id AS userId
+  FROM reservations`;
+
+const SET = {
+  name: 'name = ?',
+  phone: 'phone = ?',
+  date: 'date = ?',
+  time: 'time = ?',
+  guests: 'guests = ?',
+  status: 'status = ?',
+  notes: 'notes = ?',
+  tableId: 'table_id = ?',
+  userId: 'user_id = ?',
+};
+
+export function createReservationsModel(db) {
+  const all = db.prepare(`${SELECT} ORDER BY id`);
+  const byId = db.prepare(`${SELECT} WHERE id = ?`);
+  const byUser = db.prepare(`${SELECT} WHERE user_id = ? ORDER BY id`);
+  const insert = db.prepare(`
+    INSERT INTO reservations (name, phone, date, time, guests, status, notes, table_id, user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const del = db.prepare('DELETE FROM reservations WHERE id = ?');
+
+  function findAll() {
+    return all.all();
+  }
+
+  function findById(id) {
+    return byId.get(id) ?? null;
+  }
+
+  // The bookings linked to one account (a customer's own list). Filtered in SQL, like the dish filters.
+  function findByUserId(userId) {
+    return byUser.all(userId);
+  }
+
+  function create(fields) {
+    const info = insert.run(
+      fields.name, fields.phone, fields.date, fields.time, fields.guests, fields.status,
+      fields.notes ?? '', fields.tableId ?? null, fields.userId ?? null,
+    );
+    return findById(info.lastInsertRowid);
+  }
+
+  // Changes only the fields that are given, so it serves both PUT and PATCH (e.g. { date, time }).
+  // A tableId or userId that does not exist throws 'SQLITE_CONSTRAINT_FOREIGNKEY'.
+  function update(id, fields) {
+    const keys = Object.keys(fields).filter(key => key in SET && fields[key] !== undefined);
+    if (keys.length === 0) return findById(id);
+    const sql = `UPDATE reservations SET ${keys.map(key => SET[key]).join(', ')} WHERE id = ?`;
+    const info = db.prepare(sql).run(...keys.map(key => fields[key]), id);
+    return info.changes === 0 ? null : findById(id);
+  }
+
+  function remove(id) {
+    return del.run(id).changes > 0;
+  }
+
+  return { findAll, findById, findByUserId, create, update, remove };
+}
+```
+
+### `src/controllers/reservationsController.js`
+```js
+// Reservations controller: one function per endpoint. Same pattern as dishesController.js.
+// Who may do what (the routes already checked "logged in" / "staff"):
+//   staff     every booking, any status
+//   customer  only the bookings whose userId is their own id (from the token, never from the body),
+//             and changes (PATCH / DELETE) only while the booking is still 'confirmed'
+//   anyone    can create a booking, always as 'confirmed'; with a valid token it is linked to that user
+import { reservationsModel } from '../models/index.js';
+import { validateReservation, validateReservationPatch } from '../validators/reservationsValidator.js';
+import { isForeignKeyError, conflict } from '../db/errors.js';
+
+const notFound = { error: 'Reservation not found.' };
+const notYours = { error: 'You can only see and change your own bookings.' };
+const notChangeable = conflict('status', 'This booking can no longer be changed online. Please call the restaurant.');
+
+const isStaff = user => user?.role === 'staff';
+const canAccess = (user, reservation) => isStaff(user) || reservation.userId === user.id;
+
+// Loads the booking in :id and checks that req.user may use it: 404, then 403.
+// With forChange, a customer may only touch a 'confirmed' booking: 409 otherwise.
+// Answers the error itself and returns null, or returns the booking.
+function findOwnReservation(req, res, { forChange = false } = {}) {
+  const reservation = reservationsModel.findById(Number(req.params.id));
+  if (!reservation) {
+    res.status(404).json(notFound);
+    return null;
+  }
+  if (!canAccess(req.user, reservation)) {
+    res.status(403).json(notYours);
+    return null;
+  }
+  if (forChange && !isStaff(req.user) && reservation.status !== 'confirmed') {
+    res.status(409).json(notChangeable);
+    return null;
+  }
+  return reservation;
+}
+
+// GET /api/reservations -> 200: staff every reservation, customer only their own (filtered in SQL)
+export function listReservations(req, res) {
+  res.json(isStaff(req.user) ? reservationsModel.findAll() : reservationsModel.findByUserId(req.user.id));
+}
+
+// GET /api/reservations/:id -> 200, 403 (a customer, someone else's booking), or 404
+export function getReservation(req, res) {
+  const reservation = findOwnReservation(req, res);
+  if (reservation) res.json(reservation);
+}
+
+// POST /api/reservations -> 201 + Location, or 400 with every error
+// Only staff choose the status; for everyone else it is always 'confirmed' (a status in the body
+// is ignored and a missing one is not an error). The validator drops any userId in the body:
+// the owner is the logged-in user (optionalAuth) or nobody.
+export function createReservation(req, res) {
+  const body = isStaff(req.user) ? req.body : { ...req.body, status: 'confirmed' };
+  const result = validateReservation(body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  const reservation = reservationsModel.create({ ...result.value, userId: req.user?.id ?? null });
+  res.status(201).location(`/api/reservations/${reservation.id}`).json(reservation);
+}
+
+// PUT /api/reservations/:id (staff) -> 200, 404 or 400
+export function replaceReservation(req, res) {
+  const id = Number(req.params.id);
+  if (!reservationsModel.findById(id)) return res.status(404).json(notFound);
+
+  const result = validateReservation(req.body);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  res.json(reservationsModel.update(id, result.value));
+}
+
+// PATCH /api/reservations/:id -> 200 with the booking, or 404, 403, 409, 400 (checked in that order,
+// so a customer learns nothing about someone else's booking from the 400s)
+export function patchReservation(req, res) {
+  const reservation = findOwnReservation(req, res, { forChange: true });
+  if (!reservation) return;
+
+  const result = validateReservationPatch(req.body, req.user.role);
+  if (!result.valid) return res.status(400).json({ errors: result.errors });
+
+  try {
+    res.json(reservationsModel.update(reservation.id, result.value));
+  } catch (err) {
+    // tableId of a table that does not exist
+    if (isForeignKeyError(err)) {
+      return res.status(400).json({ errors: [{ field: 'tableId', message: 'There is no table with this id.' }] });
+    }
+    throw err;
+  }
+}
+
+// DELETE /api/reservations/:id -> 204, or 404, 403 (someone else's booking), 409 (a customer, not 'confirmed')
+export function deleteReservation(req, res) {
+  const reservation = findOwnReservation(req, res, { forChange: true });
+  if (!reservation) return;
+  reservationsModel.remove(reservation.id);
+  res.status(204).end();
+}
+```
+
+## Status table rows that changed
+
+| Endpoint | No token | Customer | Staff |
+|---|---|---|---|
+| POST /api/reservations with `status: "seated"`, `"zzz"` or no status | 201, always `confirmed`, userId null | 201, always `confirmed`, userId = their id | as sent: `seated` → 201 `seated` · `zzz` or missing → 400 |
+| POST /api/reservations with an invalid token | 201, `confirmed`, userId null | — | — |
+| GET /api/reservations | 401 | 200, only their own (now `findByUserId` in SQL; seed: id 4) | 200, all |
+| PATCH /api/reservations/:id, own booking, status `confirmed` | 401 | 200 (or 400 if the body is bad) | 200 / 400 |
+| PATCH /api/reservations/:id, own booking, status `cancelled`, `seated` or `no-show` | 401 | **409** `{ errors: [{ field: 'status', … }] }`, even if the body is also bad | 200 (staff are not limited) |
+| PATCH /api/reservations/:id, someone else's booking (any status) | 401 | 403 | 200 |
+| DELETE /api/reservations/:id, own booking, status `confirmed` | 401 | 204 | 204 |
+| DELETE /api/reservations/:id, own booking, not `confirmed` | 401 | **409** | 204 |
+
+Order of checks for PATCH and DELETE is 404, then 403, then 409, then 400.
+
+## New assumptions
+
+1. **How non-staff POSTs ignore the status.** The controller puts `status: 'confirmed'` on the body before calling the unchanged `validateReservation`. So an invalid status such as `"zzz"` from a non-staff caller is also ignored, with no 400. Staff without a `status` still get a 400, as before.
+2. **Cancelling is a one-way step for customers.** Once a customer sets a booking to `cancelled` through PATCH, they can no longer change or delete it (409). Only staff can reopen it.
+3. **The 409 message is my own wording:** "This booking can no longer be changed online. Please call the restaurant." Change it if you prefer something else.
+4. **`GET /api/reservations/:id` is not limited by status.** Customers can still read their own booking whatever its status. Only PATCH and DELETE check it.

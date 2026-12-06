@@ -23,6 +23,8 @@ The brief asks for evidence for every claim: cropped screenshots or links to sha
 | E4 | 2026-12-01 | Team decisions: relationships accepted, chatbot left out, staff = the 3 of us, PATCH for booking time changes | Claude Code (VS Code) | `AI/evidence/E4-team-decisions.png` · AI reply (optional customer accounts): [EVIDENCE] |
 | E5 | 2026-12-03 [TEAM: check date] | Part A prompt 1 sent (full text) and the AI's answer: files written and tested, list of assumptions | Claude Code | transcript: `AI/evidence/E5-part-a-prompt1-transcript.txt` · share link: [EVIDENCE] (not a claude.ai conversation, so no link: decide if the transcript is enough) |
 | E6 | 2026-12-06 | Part A check: `db:reset` fails on the seed, invented dishes found, controllers switched to the models, 104 API checks + Postman 19/19 | Claude Code (VS Code) | [EVIDENCE] screenshots of: the CHECK failure, the seed-vs-menu comparison, the final test results |
+| E7 | 2026-12-06 | Part B prompt 2 sent (full text) to a fresh agent with no context from our planning chat. Its answer: the 4 exploration questions, the code, a status table and 12 assumptions. Then iteration 2 in the same conversation (3 fixes) and its answer. | Claude Code (fresh agent) | transcript: `AI/evidence/E7-part-b-prompt2-transcript.txt` (both rounds, unedited) |
+| E8 | 2026-12-06 | Part B check in our repo: the code copied from the agent's scratch copy, Postman collection extended, 38/38 requests and 69/69 assertions twice in a row, no 500 in the log | Claude Code (VS Code) + Postman CLI | [EVIDENCE] screenshot of the Postman CLI summary table |
 
 How to capture: in Claude Code, screenshot the relevant part of the chat (crop it). For the Part A prompt, use a
 new conversation that can be shared with a link (e.g. claude.ai) so the whole exchange is one piece of evidence.
@@ -123,14 +125,59 @@ in our own folder before accepting it (the AI's tests ran in a scratch copy, so 
 
 ### 3.2 Authentication (Part B)
 
-**Questions to explore with the AI** (the brief lists them; ask, then record answer + choice):
-1. JWT in the `Authorization` header or a session cookie — for a React app + Postman?
-2. Where does the React app keep the token (memory, `localStorage`, cookie) and what are the risks of each?
-3. bcrypt: what is the cost factor and which value should we use?
-4. When is it 401 and when is it 403?
-
 **Initial AI recommendation (E3):** JWT in the `Authorization` header (simple with React and Postman, no session
-store). To be explored properly in its own conversation. [EVIDENCE]
+store). [EVIDENCE]
+
+**Exploration (E7).** Prompt 2 asked the AI to answer the brief's four questions before writing any code, and to
+say whether it agreed with the choice we had already written into the prompt:
+
+| Question | What the AI answered | Our choice |
+|---|---|---|
+| JWT in the `Authorization` header or a session cookie? | Header. It works the same in a browser and Postman and needs no session store. There is no CSRF, because the browser never attaches it on its own. A cookie session would need `express-session`, a store, CSRF protection and CORS credentials. The cost: a JWT cannot be revoked before it expires. Short tokens (8 h) and loading the user on every request limit that. Agreed with our choice. | JWT in the header, 8 h (kept) |
+| Where does React keep the token? | Memory: safest against XSS, but lost on every reload. `localStorage`: survives reloads, but any XSS (a bad npm package, raw HTML) can read it. An `HttpOnly` cookie: safe from JavaScript, but brings back CSRF. For a student project, `localStorage` with an 8 h token is acceptable if we never render raw HTML. | **Open: decide in Part C** [TEAM] |
+| bcrypt cost factor? | The cost is log2 of the rounds: each +1 doubles the time to hash and to guess. 10 ≈ 50–100 ms on a laptop, the library default, reasonable for a small site. 12 is the usual advice for new systems if the server can take ~250 ms per login. Old hashes keep working if the cost is raised later. | 10 (kept; also matches the seed hashes) |
+| 401 or 403? | 401 = "I don't know who you are" (no, broken or expired token, deleted account, wrong password at login). 403 = "I know who you are and you may not do this" (customer on a staff route, someone else's booking). That is why `requireAuth` runs before `requireRole`. | As proposed |
+
+Honest note for the report: the AI agreed with every choice we had already made (in E3/E4, with an AI earlier in
+the project). This round confirmed the choices and gave the reasons and risks in our words; it did not change a
+decision. [TEAM: decide whether to say so in these words]
+
+**Prompt 2 (quoted in full in the final report).** File: `AI/prompts/p2-02-auth-prompt.md`. How it meets the
+brief's five criteria:
+- **Context and role:** Express 5 + SQLite after Part A; today every route is open; the folder layout and the
+  request path, with where the new middleware goes.
+- **Real input:** pasted, not described: the `users` table SQL, the methods of `usersModel` and
+  `reservationsModel`, the rules of the reservation validator, our "who can do what" table, and a table of
+  every endpoint with who may call it and its status codes.
+- **Constraints:** JWT payload, lifetime and header; bcrypt cost 10; the password and email rules; sign-up is
+  always a customer; the same 401 for an unknown email and a wrong password. Also: `requireAuth` before
+  `requireRole`, the owner comes from the token and never from the body, our error shapes, and 403 added to
+  `errorHandler`.
+- **What not to do:** no passport, sessions, cookies, refresh tokens or new tables; no secrets in code or logs;
+  no change to staff responses; do not touch `public/`, the migrations or the seed.
+- **Output format:** first the four questions, then the files in order, then an endpoint × role status table
+  (used to build the Postman tests), then the list of assumptions.
+
+How it was sent: to a fresh agent in Claude Code, with no context from the conversation where we planned
+Part B. It worked in a scratch copy of the repo with `AI/` and `docs/` removed, so it could not read our
+plan or this draft. A one-paragraph technical note before the prompt said where to work and where Node is;
+it is in the transcript. [TEAM] who reviewed the draft prompt and what you changed.
+
+**Iteration log, Part B** (continues the numbering of 3.1):
+
+| # | Prompt sent | What came back | What was wrong / missing, and how we found it | What we told the AI next / changed by hand |
+|---|---|---|---|---|
+| 3 (2026-12-06, E7) | Prompt 2 (full text above) | The four answers, then 4 new files (`middleware/auth.js`, `authValidator`, `authController`, `routes/auth.js`) and changes to 12. The agent tested in its copy: ~55 scripted requests plus token attacks (expired, wrong secret, `alg: none`, deleted user, forged role); Postman 19/19 with a staff token. **Added without being asked, and kept:** algorithm pinned to HS256; one `bcrypt.compare` against a dummy hash for unknown emails, so the timing does not reveal which emails exist; role read from the database, not the token; the 72 limit checked in bytes; a `staffOnly` helper. 12 assumptions listed. | Read the answer and compared the copy with our repo file by file: only the files it named had changed. **(a) A real gap:** `POST /api/reservations` still used the old validator, so anyone without an account had to send a `status`, and could send `seated` or `no-show`. The AI pointed this out itself (assumption 11) but did not fix it, because our prompt did not say what status a public booking gets. **(b)** A customer could still change or cancel a booking already `seated`, `no-show` or `cancelled` (assumption 9). **(c)** The customer's booking list was filtered in JavaScript (`findAll().filter`), against our Part A decision that filters run in SQL (assumption 8). **Accepted as proposed:** a customer sending a staff-only field gets 400, not 403; an unpublished review is a 404 for non-staff; a customer's DELETE really deletes the row. | Iteration 4, in the same conversation. |
+| 4 (2026-12-06, E7) | "Thanks. We reviewed your answer and want three changes": (1) non-staff bookings are always `confirmed` and a `status` in the body is ignored; (2) a customer may PATCH/DELETE only while the booking is `confirmed`, else 409 with our error shape, checks in the order 404 → 403 → 409 → 400; (3) add `findByUserId` to the model and filter in SQL. Full text in E7. | Two files changed (`reservationsModel.js`, `reservationsController.js`), the earlier tests re-run plus the new cases, 4 new assumptions. One of them: once a customer cancels, the booking is final for them and only staff can reopen it. | Read both files: the three changes do what we asked and nothing else changed (compared with the copy again). We accepted the 4 assumptions, including the 409 message written by the AI. | Copied the 18 files into our repo (iteration 5). |
+| 5 (2026-12-06, E8) | In Claude Code: copy the code into our repo and extend the Postman collection | The collection now has 4 folders and 38 requests: login and sign-up, the 9 Practice 1 requests with a staff token, 401/403/200 on protected routes, and the owner rule (create, list, 403, PATCH, 400, cancel, 409, staff reopen, delete). | Ran it with the Postman CLI on a fresh `db:reset`: 38/38 requests, 69/69 assertions. A second run without a reset gave the same result. No 500 in the server log. Known side effect: the staff pages in `public/` now get 401 when they write. Expected; Part C replaces them. | README: Authentication section, Postman section, design decisions. [TEAM] who read and can explain `auth.js` and the reservations controller. |
+
+**What we learned.** [TEAM, at the end] Notes:
+- Asking for "a list of any assumption you had to make" paid off again. The three problems of iteration 3 were
+  all in that list: the AI saw them, but left the decision to us.
+- The gap (a) was ours again. We wrote down who may *create* a booking, but not *with which status*, and the AI
+  kept the old behaviour instead of inventing a rule. That is the opposite of Part A, where it invented menu items
+  to fill a gap.
+- Next time: for every field a client sends, say who may set it.
 
 **Roles (E4).** Staff accounts = the three of us (seeded). Customers only view the menu and book/order, and we
 did not see how a customer account fits. The AI proposed making customer accounts **optional**:
@@ -142,9 +189,9 @@ brief's sign-up requirement without forcing customers to create an account, and 
 **Rules:**
 | Who | Can do |
 |---|---|
-| anyone | read the menu, drinks, set menu, published reviews; create a booking |
-| customer | + see / change (PATCH) / cancel their own bookings |
-| staff | everything; no token → 401, customer on a staff route → 403 |
+| anyone | read the menu, drinks, set menu, categories, published reviews; create a booking (always `confirmed`) |
+| customer | + see / change (PATCH) / cancel / delete their own bookings, only while `confirmed` (else 409) |
+| staff | everything; tables, customers and orders are staff only, also for reading; no token → 401, customer on a staff route → 403 |
 
 ### 3.3 New hooks (Part C)
 
@@ -161,7 +208,8 @@ Implement at least one and explain what it improved (before/after lines of code,
 | Gap analysis | Compared the repo with the brief and proposed relationships, roles and an order of work | We accepted the relationships, decided to leave the chatbot out, defined staff = 3 members, and added PATCH for booking time changes |
 | Database schema | Wrote the migrations and seed from our prompt (our tables, rules and ON DELETE choices pasted in), so we did not have to translate 8 validators into SQL by hand | We checked every CHECK against the validators and tested each ON DELETE; we rejected the 5 invented menu items and had the seed match the website's menu |
 | Models | Wrote one model per table with `?` placeholders and the snake_case ↔ camelCase mapping; later switched the 8 controllers to them and added 409 | We ran the API checks and the Postman collection on a fresh database; [TEAM] who read and can explain each model and controller |
-| Auth | | |
+| Auth: exploration | Answered the brief's four questions (JWT vs cookie, where React keeps the token, bcrypt cost, 401 vs 403) with reasons and risks, before any code | We had made the choices before (E3/E4); the AI confirmed them. The token storage in React is still open for Part C |
+| Auth: code | Wrote sign-up, login, the auth middleware, the PATCH and the owner rule from prompt 2 (our endpoint × role table pasted in), and tested them in a scratch copy, including token attacks we had not thought of (`alg: none`, forged role) | We read the answer and its 12 assumptions and found 3 problems (public bookings could choose their status, closed bookings could be changed, a filter in JavaScript); the AI fixed them in iteration 4. We copied the code, extended Postman (38 requests) and ran it twice: 69/69 |
 | New hook | | |
 | Review | | |
 
@@ -184,6 +232,17 @@ comparing `seed.sql` with the menu page and removed them. Honest framing: our pr
 did list them as an assumption; the error was filling a gap with invented content for a real restaurant instead of
 asking. [TEAM: keep this one or wait for a better one in Part B/C]
 
+Second candidate, from Part B: after Part B, a booking made without an account could still be created as
+`seated` or `no-show`. Anyone could fill the restaurant's day with fake "seated" bookings. We found it by
+reading the AI's assumptions and then tested the fix in Postman (a booking with `status: "seated"` is stored as
+`confirmed`). Honest framing: the AI did not introduce it. It kept the Practice 1 behaviour and warned us. The
+gap was in our prompt, which said who may create a booking but not with which status. It is a better example of
+"reading the AI's assumptions catches real bugs" than of "the AI made an error".
+
+**Where AI saved time (Part B).** One prompt gave working auth with tests, including attacks on the token we
+would not have tried (`alg: none`, a forged role, a deleted user's token). The endpoint × role table it returned
+became the Postman folders 3 and 4 almost line by line.
+
 **What we would do differently.** [TEAM]
 
 ---
@@ -203,3 +262,11 @@ asking. [TEAM: keep this one or wait for a better one in Part B/C]
 | 2026-12-06 | A 409 uses the same body as a 400 (`{ errors: [{ field, message }] }`) | AI, accepted by team | the pages already show these errors under their field, no front-end change |
 | 2026-12-06 | Deleting a dish that is in an order → 409 ("mark it as not available") | AI, following the RESTRICT decision | an order's history must keep its dishes |
 | 2026-12-06 | Node 24 LTS (nvm-windows) instead of Node 26 | Team, after the AI found `better-sqlite3` would not install | every member should use the same LTS version |
+| 2026-12-06 | JWT in `Authorization: Bearer`, HS256, 8 h; bcrypt cost 10; user loaded from the database on every request | AI (E3), confirmed in E7, accepted by team | works in React and Postman, no session store, no CSRF; a deleted account is out at once |
+| 2026-12-06 | Same 401 (message and timing) for an unknown email and a wrong password | Team (prompt) + AI (the timing part) | do not reveal which emails have an account |
+| 2026-12-06 | Reviews: anyone reads the published ones, staff write; an unpublished review is 404 for non-staff | Team (prompt) + AI (the 404) | reviews are moderated by the restaurant |
+| 2026-12-06 | Orders, tables and customers: staff only, also for reading | Team (prompt) | personal data and internal resources |
+| 2026-12-06 | A booking by a non-staff user is always `confirmed`; the owner always comes from the token | Team, after reading the AI's assumption 11 (iteration 4) | otherwise anyone could create "seated" bookings or book in someone else's name |
+| 2026-12-06 | A customer changes or deletes a booking only while it is `confirmed` (else 409); cancelling is final for them | Team (iteration 4) + AI (the "final" consequence) | once the restaurant has seated it or marked a no-show, staff decide |
+| 2026-12-06 | A staff-only field sent by a customer is 400, not 403 | AI (assumption 2), accepted by team | 403 is kept for "this booking is not yours" |
+| open | Where the React app keeps the token (memory or `localStorage`) | AI listed the risks (E7) | [TEAM] decide in Part C |

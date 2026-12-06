@@ -1,9 +1,9 @@
 // The only place where errors become HTTP answers. Always { error, field? }.
-//   ValidationError -> 400 · no login -> 401 · not found -> 404 · no room / status not allowed -> 409 · anything else -> 500
+//   ValidationError -> 400 · no login -> 401 · logged in but not allowed -> 403 · not found -> 404 · no room / status not allowed -> 409 · anything else -> 500
 // Validators throw ValidationError; models (step 3) and auth (step 4) throw errors that carry their own `status`.
 import { ValidationError } from '../validators.js';
 
-const KNOWN = new Set([400, 401, 404, 409]);
+const KNOWN = new Set([400, 401, 403, 404, 409]);
 
 export default function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);

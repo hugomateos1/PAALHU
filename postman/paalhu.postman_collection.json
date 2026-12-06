@@ -1,330 +1,1661 @@
 {
   "info": {
     "name": "PAALHU API",
-    "description": "Practice 1: full CRUD on /api/drinks, an invalid POST, the dishes filter and /stats. Start the server with `npm start` and run the whole collection in order (Run collection). Every request checks its exact status code.",
+    "description": "Practice 2. Start the server with `npm start` after `npm run db:reset` and run the whole collection in order. The first folder logs in and saves the tokens; every request uses the staff token unless it sets its own auth. Every request checks its exact status code.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{staffToken}}",
+        "type": "string"
+      }
+    ]
   },
   "item": [
     {
-      "name": "1. Create a drink",
-      "event": [
+      "name": "1. Log in and sign up",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
-              "const drink = pm.response.json();",
-              "pm.test(\"Location header points to the new drink\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/drinks/\" + drink.id));",
-              "pm.test(\"Client id and unknown field are ignored\", () => { pm.expect(drink.id).to.not.eql(999); pm.expect(drink).to.not.have.property(\"x\"); });",
-              "pm.collectionVariables.set(\"drinkId\", drink.id);"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"id\": 999,\n  \"name\": \"Kingfisher\",\n  \"type\": \"beer\",\n  \"price\": 3.8,\n  \"alcoholic\": true,\n  \"x\": \"ignored\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/drinks",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "drinks"
-          ]
-        },
-        "description": "POST /api/drinks → 201 + Location. The id and the unknown field \"x\" are ignored. Saves the new id in drinkId for the next requests."
-      }
-    },
-    {
-      "name": "2. List drinks",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Answer is an array with the new drink\", () => { const list = pm.response.json(); pm.expect(list).to.be.an(\"array\"); pm.expect(list.map(d => d.id)).to.include(Number(pm.collectionVariables.get(\"drinkId\"))); });"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/drinks",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "drinks"
-          ]
-        },
-        "description": "GET /api/drinks → 200 with an array that includes the new drink."
-      }
-    },
-    {
-      "name": "3. Get the new drink",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-              "pm.test(\"It is the Kingfisher\", () => pm.expect(pm.response.json().name).to.eql(\"Kingfisher\"));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/drinks/{{drinkId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "drinks",
-            "{{drinkId}}"
-          ]
-        },
-        "description": "GET /api/drinks/:id → 200."
-      }
-    },
-    {
-      "name": "4. Replace the drink",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Price was updated\", () => pm.expect(pm.response.json().price).to.eql(4.2));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Kingfisher\",\n  \"type\": \"beer\",\n  \"price\": 4.2,\n  \"alcoholic\": true\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/drinks/{{drinkId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "drinks",
-            "{{drinkId}}"
-          ]
-        },
-        "description": "PUT /api/drinks/:id → 200. The whole item is sent, not only the changed field."
-      }
-    },
-    {
-      "name": "5. Delete the drink",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 204 No Content\", () => pm.response.to.have.status(204));",
-              "pm.test(\"Body is empty\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/drinks/{{drinkId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "drinks",
-            "{{drinkId}}"
-          ]
-        },
-        "description": "DELETE /api/drinks/:id → 204 with an empty body."
-      }
-    },
-    {
-      "name": "6. Get the deleted drink (404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));",
-              "pm.test(\"JSON error message\", () => pm.expect(pm.response.json()).to.have.property(\"error\"));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/drinks/{{drinkId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "drinks",
-            "{{drinkId}}"
-          ]
-        },
-        "description": "GET /api/drinks/:id after the delete → 404 with a JSON error."
-      }
-    },
-    {
-      "name": "7. Invalid drink (400)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
-              "pm.test(\"One error per wrong field\", () => { const fields = pm.response.json().errors.map(e => e.field); pm.expect(fields).to.have.members([\"name\", \"type\", \"price\", \"alcoholic\"]); });"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"K\",\n  \"type\": \"wine\",\n  \"price\": 0,\n  \"alcoholic\": \"yes\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/drinks",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "drinks"
-          ]
-        },
-        "description": "POST /api/drinks with every field wrong → 400 listing all four problems at once."
-      }
-    },
-    {
-      "name": "8. Search and filter dishes",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Every dish matches both filters\", () => pm.response.json().forEach(d => { pm.expect(d.name.toLowerCase()).to.include(\"naan\"); pm.expect(d.vegetarian).to.eql(true); }));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/dishes?search=naan&vegetarian=true",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "dishes"
-          ],
-          "query": [
+          "name": "Log in as staff",
+          "event": [
             {
-              "key": "search",
-              "value": "naan"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const { token, user } = pm.response.json();",
+                  "pm.test(\"Answers a token and the user, without the password hash\", () => { pm.expect(token).to.be.a(\"string\"); pm.expect(user.role).to.eql(\"staff\"); pm.expect(user).to.not.have.property(\"passwordHash\"); });",
+                  "pm.collectionVariables.set(\"staffToken\", token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "POST /api/auth/login → 200 { token, user }. Saves the token in staffToken: every request below uses it unless it says otherwise.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"{{staffPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in as customer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const { token, user } = pm.response.json();",
+                  "pm.test(\"The demo customer has the customer role\", () => pm.expect(user.role).to.eql(\"customer\"));",
+                  "pm.collectionVariables.set(\"customerToken\", token);",
+                  "pm.collectionVariables.set(\"customerId\", user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Saves customerToken and customerId for the owner-rule requests.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Wrong password (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"JSON error message\", () => pm.expect(pm.response.json()).to.have.property(\"error\"));",
+                  "pm.collectionVariables.set(\"loginError\", pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "A wrong password is a 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"not-the-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown email (same 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Same message as a wrong password (does not reveal which emails exist)\", () => pm.expect(pm.response.json().error).to.eql(pm.collectionVariables.get(\"loginError\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "An unknown email answers exactly like a wrong password.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody@example.com\",\n  \"password\": \"whatever-123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sign up (always a customer)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"newEmail\", \"postman.\" + Date.now() + \"@example.com\");"
+                ]
+              }
             },
             {
-              "key": "vegetarian",
-              "value": "true"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "const { token, user } = pm.response.json();",
+                  "pm.test(\"role: staff in the body is ignored\", () => pm.expect(user.role).to.eql(\"customer\"));",
+                  "pm.test(\"Answers a token, never the hash\", () => { pm.expect(token).to.be.a(\"string\"); pm.expect(user).to.not.have.property(\"passwordHash\"); });"
+                ]
+              }
             }
-          ]
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "POST /api/auth/signup → 201 { token, user }. A new email every run; the role in the body is ignored.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Customer\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"postman-pass-1\",\n  \"role\": \"staff\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         },
-        "description": "GET /api/dishes?search=naan&vegetarian=true → 200. Filters combine; search ignores upper/lower case."
-      }
-    },
-    {
-      "name": "9. Dish stats",
-      "event": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Has the summary fields\", () => pm.expect(pm.response.json()).to.include.all.keys(\"total\", \"vegetarian\", \"available\", \"averagePrice\", \"byCategory\"));"
-            ]
+          "name": "Sign up with a taken email (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error is on the field email\", () => pm.expect(pm.response.json().errors.map(e => e.field)).to.include(\"email\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "The same email again → 409 with { errors: [{ field: \"email\" }] }.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Customer\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"postman-pass-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Invalid sign-up (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"One error per wrong field\", () => pm.expect(pm.response.json().errors.map(e => e.field)).to.have.members([\"name\", \"email\", \"password\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "Every problem at once.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"P\",\n  \"email\": \"not-an-email\",\n  \"password\": \"short\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Who am I (customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"It is the demo customer\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"customerId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "GET /api/auth/me with the customer token.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
           }
         }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/dishes/stats",
-          "host": [
-            "{{baseUrl}}"
+      ]
+    },
+    {
+      "name": "2. Drinks CRUD, filter and stats (staff)",
+      "item": [
+        {
+          "name": "1. Create a drink",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "const drink = pm.response.json();",
+                  "pm.test(\"Location header points to the new drink\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/drinks/\" + drink.id));",
+                  "pm.test(\"Client id and unknown field are ignored\", () => { pm.expect(drink.id).to.not.eql(999); pm.expect(drink).to.not.have.property(\"x\"); });",
+                  "pm.collectionVariables.set(\"drinkId\", drink.id);"
+                ]
+              }
+            }
           ],
-          "path": [
-            "dishes",
-            "stats"
-          ]
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 999,\n  \"name\": \"Kingfisher\",\n  \"type\": \"beer\",\n  \"price\": 3.8,\n  \"alcoholic\": true,\n  \"x\": \"ignored\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/drinks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks"
+              ]
+            },
+            "description": "POST /api/drinks → 201 + Location. The id and the unknown field \"x\" are ignored. Saves the new id in drinkId for the next requests."
+          }
         },
-        "description": "GET /api/dishes/stats → 200, calculated from the current dishes on every request."
-      }
+        {
+          "name": "2. List drinks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Answer is an array with the new drink\", () => { const list = pm.response.json(); pm.expect(list).to.be.an(\"array\"); pm.expect(list.map(d => d.id)).to.include(Number(pm.collectionVariables.get(\"drinkId\"))); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/drinks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks"
+              ]
+            },
+            "description": "GET /api/drinks → 200 with an array that includes the new drink."
+          }
+        },
+        {
+          "name": "3. Get the new drink",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"It is the Kingfisher\", () => pm.expect(pm.response.json().name).to.eql(\"Kingfisher\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/drinks/{{drinkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks",
+                "{{drinkId}}"
+              ]
+            },
+            "description": "GET /api/drinks/:id → 200."
+          }
+        },
+        {
+          "name": "4. Replace the drink",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Price was updated\", () => pm.expect(pm.response.json().price).to.eql(4.2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kingfisher\",\n  \"type\": \"beer\",\n  \"price\": 4.2,\n  \"alcoholic\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/drinks/{{drinkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks",
+                "{{drinkId}}"
+              ]
+            },
+            "description": "PUT /api/drinks/:id → 200. The whole item is sent, not only the changed field."
+          }
+        },
+        {
+          "name": "5. Delete the drink",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Body is empty\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/drinks/{{drinkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks",
+                "{{drinkId}}"
+              ]
+            },
+            "description": "DELETE /api/drinks/:id → 204 with an empty body."
+          }
+        },
+        {
+          "name": "6. Get the deleted drink (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"JSON error message\", () => pm.expect(pm.response.json()).to.have.property(\"error\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/drinks/{{drinkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks",
+                "{{drinkId}}"
+              ]
+            },
+            "description": "GET /api/drinks/:id after the delete → 404 with a JSON error."
+          }
+        },
+        {
+          "name": "7. Invalid drink (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"One error per wrong field\", () => { const fields = pm.response.json().errors.map(e => e.field); pm.expect(fields).to.have.members([\"name\", \"type\", \"price\", \"alcoholic\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"K\",\n  \"type\": \"wine\",\n  \"price\": 0,\n  \"alcoholic\": \"yes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/drinks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks"
+              ]
+            },
+            "description": "POST /api/drinks with every field wrong → 400 listing all four problems at once."
+          }
+        },
+        {
+          "name": "8. Search and filter dishes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Every dish matches both filters\", () => pm.response.json().forEach(d => { pm.expect(d.name.toLowerCase()).to.include(\"naan\"); pm.expect(d.vegetarian).to.eql(true); }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dishes?search=naan&vegetarian=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dishes"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "naan"
+                },
+                {
+                  "key": "vegetarian",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "GET /api/dishes?search=naan&vegetarian=true → 200. Filters combine; search ignores upper/lower case."
+          }
+        },
+        {
+          "name": "9. Dish stats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Has the summary fields\", () => pm.expect(pm.response.json()).to.include.all.keys(\"total\", \"vegetarian\", \"available\", \"averagePrice\", \"byCategory\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dishes/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dishes",
+                "stats"
+              ]
+            },
+            "description": "GET /api/dishes/stats → 200, calculated from the current dishes on every request."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Protected routes: 401 / 403 / 200",
+      "item": [
+        {
+          "name": "Change the menu without a token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"JSON error message\", () => pm.expect(pm.response.json()).to.have.property(\"error\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/drinks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks"
+              ]
+            },
+            "description": "Not logged in → 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test drink\",\n  \"type\": \"tea\",\n  \"price\": 2.5,\n  \"alcoholic\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change the menu with a broken token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/drinks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks"
+              ]
+            },
+            "description": "A token that is not valid → 401.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "not-a-real-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test drink\",\n  \"type\": \"tea\",\n  \"price\": 2.5,\n  \"alcoholic\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change the menu as a customer (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"JSON error message\", () => pm.expect(pm.response.json()).to.have.property(\"error\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/drinks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drinks"
+              ]
+            },
+            "description": "Logged in but not staff → 403.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test drink\",\n  \"type\": \"tea\",\n  \"price\": 2.5,\n  \"alcoholic\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List customers without a token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customers"
+              ]
+            },
+            "description": "Customer data is staff only.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List customers as a customer (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customers"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List customers as staff (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"An array\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customers"
+              ]
+            },
+            "description": "Same request with the staff token."
+          }
+        },
+        {
+          "name": "Reviews without a token: only published",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Every review is published\", () => pm.response.json().forEach(r => pm.expect(r.published).to.eql(true)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews"
+              ]
+            },
+            "description": "Anyone reads the published reviews; staff see all of them.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Bookings and the owner rule",
+      "item": [
+        {
+          "name": "Book without an account (always confirmed)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"status and userId from the body are ignored\", () => { pm.expect(b.status).to.eql(\"confirmed\"); pm.expect(b.userId).to.eql(null); });",
+                  "pm.collectionVariables.set(\"anonBookingId\", b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            },
+            "description": "Booking stays open to everyone. A non-staff caller cannot choose the status or the owner.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test\",\n  \"phone\": \"600000000\",\n  \"date\": \"2027-01-15\",\n  \"time\": \"21:00\",\n  \"guests\": 2,\n  \"notes\": \"\",\n  \"status\": \"seated\",\n  \"userId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Book as the customer (linked to them)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"The owner comes from the token\", () => pm.expect(b.userId).to.eql(Number(pm.collectionVariables.get(\"customerId\"))));",
+                  "pm.collectionVariables.set(\"myBookingId\", b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            },
+            "description": "Saves myBookingId.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test\",\n  \"phone\": \"600000000\",\n  \"date\": \"2027-01-15\",\n  \"time\": \"21:00\",\n  \"guests\": 2,\n  \"notes\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "My bookings without a token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "My bookings as the customer: only their own",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json(), me = Number(pm.collectionVariables.get(\"customerId\"));",
+                  "pm.test(\"Every booking is theirs, the new one included\", () => { list.forEach(b => pm.expect(b.userId).to.eql(me)); pm.expect(list.map(b => b.id)).to.include(Number(pm.collectionVariables.get(\"myBookingId\"))); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            },
+            "description": "A customer only sees their own bookings.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Someone else's booking as the customer (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{anonBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{anonBookingId}}"
+              ]
+            },
+            "description": "The booking made without an account is not theirs.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change my booking (PATCH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Only the fields sent changed\", () => { pm.expect(b.time).to.eql(\"21:30\"); pm.expect(b.guests).to.eql(3); pm.expect(b.name).to.eql(\"Postman Test\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{myBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{myBookingId}}"
+              ]
+            },
+            "description": "PATCH changes only the fields that are sent.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"time\": \"21:30\",\n  \"guests\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Assign a table as the customer (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error is on the field tableId\", () => pm.expect(pm.response.json().errors.map(e => e.field)).to.include(\"tableId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{myBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{myBookingId}}"
+              ]
+            },
+            "description": "Only staff assign tables.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change someone else's booking (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{anonBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{anonBookingId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guests\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancel my booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Now cancelled\", () => pm.expect(pm.response.json().status).to.eql(\"cancelled\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{myBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{myBookingId}}"
+              ]
+            },
+            "description": "A customer may set the status only to cancelled.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change a cancelled booking (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error is on the field status\", () => pm.expect(pm.response.json().errors.map(e => e.field)).to.include(\"status\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{myBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{myBookingId}}"
+              ]
+            },
+            "description": "A customer can only change a confirmed booking.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guests\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete a cancelled booking as the customer (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{myBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{myBookingId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Staff reopen it and assign a table",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Confirmed at table 2\", () => { const b = pm.response.json(); pm.expect(b.status).to.eql(\"confirmed\"); pm.expect(b.tableId).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{myBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{myBookingId}}"
+              ]
+            },
+            "description": "Staff are not limited by the status.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"confirmed\",\n  \"tableId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete my booking as the customer (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{myBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{myBookingId}}"
+              ]
+            },
+            "description": "Confirmed again, so the owner may delete it.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Staff delete the other test booking (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{anonBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{anonBookingId}}"
+              ]
+            },
+            "description": "Leaves the database as it was (apart from the signed-up account)."
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -333,7 +1664,51 @@
       "value": "http://localhost:3000/api"
     },
     {
+      "key": "staffEmail",
+      "value": "hugo@example.com"
+    },
+    {
+      "key": "staffPassword",
+      "value": "paalhu-hugo-dd9b24"
+    },
+    {
+      "key": "customerEmail",
+      "value": "customer@example.com"
+    },
+    {
+      "key": "customerPassword",
+      "value": "paalhu-customer-ec10da"
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "loginError",
+      "value": ""
+    },
+    {
+      "key": "newEmail",
+      "value": ""
+    },
+    {
       "key": "drinkId",
+      "value": ""
+    },
+    {
+      "key": "anonBookingId",
+      "value": ""
+    },
+    {
+      "key": "myBookingId",
       "value": ""
     }
   ]

@@ -22,7 +22,7 @@ Requires Node 22 or 24 (LTS). The data lives in a SQLite file, so nothing else h
 |---|---|
 | `PORT` | port of the server (3000) |
 | `DATABASE_FILE` | path of the SQLite file, e.g. `./app.db` (git-ignored, like every `*.db` file) |
-| `JWT_SECRET` | long random string that will sign the login tokens (Part B) |
+| `JWT_SECRET` | long random string that signs the login tokens. The server refuses to start without it. |
 
 Database scripts:
 
@@ -35,7 +35,8 @@ Data now survives a restart of the server. If `npm install` fails while building
 ("gyp ERR! find Python"), run `npm install --ignore-scripts`: the package already ships the compiled
 file for Windows, macOS and Linux, and some npm versions try to build it anyway.
 
-Demo accounts loaded by `seed.sql` (demo passwords, used for nothing else; login arrives in Part B):
+Demo accounts loaded by `seed.sql` (demo passwords, used for nothing else). Log in with
+`POST /api/auth/login` (see [Authentication](#authentication)):
 
 | Email | Password | Role |
 |---|---|---|
@@ -158,6 +159,10 @@ Every resource has the same five CRUD endpoints (`<resource>` = `dishes`, `drink
 | PUT | /api/&lt;resource&gt;/:id | | 200 | 400, 404 |
 | DELETE | /api/&lt;resource&gt;/:id | | 204 | 404 |
 
+Most of them need a login token: who may call each one, and the `401` / `403` answers, are in
+[Authentication](#authentication). Reservations also have
+`PATCH /api/reservations/:id` (change only the fields sent).
+
 `409 Conflict` where the database refuses the change: `POST`/`PUT` on `tables` with a code that
 another table has, `POST`/`PUT` on `customers` with an email that another customer has, and
 `DELETE` on a dish that is inside an order.
@@ -189,6 +194,9 @@ Other endpoints  in the project:
 | Method | Path | Success | Errors |
 |---|---|---|---|
 | GET | /api/categories | 200 `[{ id, name }]`, in menu order | |
+| POST | /api/auth/signup | 201 `{ token, user }` | 400, 409 |
+| POST | /api/auth/login | 200 `{ token, user }` | 400, 401 |
+| GET | /api/auth/me | 200 `user` | 401 |
 | GET | /api/health | 200 | |
 | GET | /api/chat/status | 200 | |
 | POST | /api/chat | 200 | 400, 503 |
@@ -337,10 +345,83 @@ and stored as `"611223344"`; a `takeaway` order sent with an address is stored w
   { "id": 4, "name": "rice" }, { "id": 5, "name": "breads" }, { "id": 6, "name": "desserts" } ]
 ```
 
+## Authentication
+
+**Approach.** Login gives a **JWT**, and the client sends it in every request as
+`Authorization: Bearer <token>`. There is no session store and no cookie. We chose it because it works
+the same in the React app and in Postman. It also avoids CSRF, because the browser never attaches the
+header by itself.
+- The token is signed with `JWT_SECRET` (from `.env`, HS256 only), carries `{ sub: user id, role }` and
+  expires after **8 hours**.
+- Passwords are stored as **bcrypt** hashes with cost **10**, never as text. Each +1 to the cost doubles
+  the time to hash and to guess; 10 is about 50–100 ms per login.
+- On every request the server loads the user again from the database. A deleted account is out at once,
+  and the role always comes from the database, not from the token.
+
+| Endpoint | Body | Answers |
+|---|---|---|
+| `POST /api/auth/signup` | `{ name, email, password }` | `201 { token, user }` · `400` every error at once · `409` email already used |
+| `POST /api/auth/login` | `{ email, password }` | `200 { token, user }` · `400` a field is missing · `401` wrong email or password |
+| `GET /api/auth/me` | (token) | `200 user` · `401` |
+
+`user` is always `{ id, name, email, role }`, never the hash.
+- **Sign-up always creates a `customer`.** A `role` sent in the body is ignored. Staff accounts are the
+  three of us, loaded by the seed.
+- **Password rules:** 8 to 72 characters (bcrypt only uses the first 72 bytes). The email is trimmed,
+  lower-cased and must look like `name@example.com`.
+- **Same answer for every failed login.** A wrong password and an unknown email give the same `401`
+  message, and they take the same time, so the API does not reveal which emails have an account.
+
+**401 or 403.**
+- `401 Unauthorized`: "we don't know who you are". The token is missing, broken, expired or belongs to
+  a deleted account.
+- `403 Forbidden`: "we know who you are, and you may not do this". A customer on a staff route, or on
+  someone else's booking.
+
+Both answer `{ "error": "…" }`. In the routes, `requireAuth` always runs before `requireRole('staff')`,
+so a request without login is never answered with 403 (`src/middleware/auth.js`).
+
+**Who can do what.** Customer accounts are optional: the menu and booking work without logging in.
+
+| Who | Can do |
+|---|---|
+| anyone (no token) | read dishes (filters, `/stats`), drinks, set menus, categories and the **published** reviews; create a booking |
+| customer | the above, plus list, read, change (`PATCH`) and delete **their own** bookings |
+| staff | everything, on every resource (tables, customers and orders are staff only, also for reading) |
+
+**Bookings and the owner rule.**
+- **Creating a booking.** `POST /api/reservations` is open to everyone. Without the staff role, the
+  booking is always created as `confirmed`: a `status` in the body is ignored. If a valid token is
+  sent, the booking belongs to that user; a `userId` in the body is always ignored.
+- **Reading.** `GET /api/reservations` gives staff every booking, and a customer only their own (filtered
+  in SQL, `findByUserId`). Someone else's booking by id → `403`.
+- **Changing.** `PATCH /api/reservations/:id` changes only the fields sent:
+  - anyone with access: `date`, `time`, `guests`, `notes`;
+  - a customer can set `status` only to `cancelled`;
+  - only staff can change `status` to anything else and assign a table with `tableId` (`null` removes it);
+  - any other field (`name`, `userId`…) → `400`.
+- **Only while `confirmed`.** A customer can change or delete their booking only while it is
+  `confirmed`. Once it is cancelled, seated or a no-show the answer is `409`: call the restaurant.
+  Staff have no limit.
+- **Order of the checks** for `PATCH` and `DELETE`: `404` (no such booking), `403` (not yours),
+  `409` (no longer changeable), `400` (bad body).
+- **`PUT` on a booking is for staff only.**
+
+Example: log in, then change the time of your own booking.
+
+```
+POST /api/auth/login        { "email": "customer@example.com", "password": "paalhu-customer-ec10da" }
+→ 200 { "token": "eyJhbGciOiJIUzI1NiIs…", "user": { "id": 4, "name": "Demo Customer", "email": "customer@example.com", "role": "customer" } }
+
+PATCH /api/reservations/4   Authorization: Bearer eyJhbGciOiJIUzI1NiIs…   { "time": "21:30" }
+→ 200 { "id": 4, …, "time": "21:30", "status": "confirmed", "userId": 4 }
+```
+
 ## Postman
 
-The collection `postman/paalhu.postman_collection.json` (Collection v2.1) tests the full CRUD of
-`drinks`, one invalid `POST`, the dishes filter and `/stats`.
+The collection `postman/paalhu.postman_collection.json` (Collection v2.1) tests login and sign-up,
+the drinks CRUD, the dishes filter and `/stats`, the 401 / 403 / 200 answers and the owner rule on
+bookings.
 
 1. Reset the data and start the server: `npm run db:reset`, then `npm start`.
 2. In Postman: **Import** → choose `postman/paalhu.postman_collection.json`.
@@ -348,22 +429,21 @@ The collection `postman/paalhu.postman_collection.json` (Collection v2.1) tests 
 
 Or from a terminal with the Postman CLI: `postman collection run postman/paalhu.postman_collection.json`.
 
-The requests run in this order and pass against a freshly reset database (checked: 19 of 19 assertions):
+The first folder logs in and saves the tokens in collection variables. The collection's own auth is
+`Bearer {{staffToken}}`, so every request uses the staff token unless it sets its own: "No Auth" or
+`{{customerToken}}`. Run it in order. It passes against a freshly reset database and also when it is
+run again: 38 requests, 69 assertions, 0 failures (checked on 6 December).
 
-| # | Request | Expected |
-|---|---|---|
-| 1 | `POST {{baseUrl}}/drinks` | `201` + `Location`; the sent `id` and an unknown field are ignored; saves the new id in `drinkId` |
-| 2 | `GET {{baseUrl}}/drinks` | `200`, the list includes the new drink |
-| 3 | `GET {{baseUrl}}/drinks/{{drinkId}}` | `200` |
-| 4 | `PUT {{baseUrl}}/drinks/{{drinkId}}` | `200`, price updated |
-| 5 | `DELETE {{baseUrl}}/drinks/{{drinkId}}` | `204`, empty body |
-| 6 | `GET {{baseUrl}}/drinks/{{drinkId}}` | `404` |
-| 7 | `POST {{baseUrl}}/drinks` with every field wrong | `400` with an error for each of the 4 fields |
-| 8 | `GET {{baseUrl}}/dishes?search=naan&vegetarian=true` | `200`, every dish matches both filters |
-| 9 | `GET {{baseUrl}}/dishes/stats` | `200` with `total`, `vegetarian`, `available`, `averagePrice`, `byCategory` |
+| Folder | What it checks |
+|---|---|
+| 1. Log in and sign up | Staff and customer login (saves `staffToken`, `customerToken`, `customerId`). A wrong password and an unknown email both get `401`, with the same message. Sign-up with `role: "staff"` in the body still creates a `customer` (a new email every run). The same email again → `409`. A sign-up with every field wrong → `400`. `/auth/me` → `200`. |
+| 2. Drinks CRUD, filter and stats (staff) | The 9 requests of Practice 1, unchanged (create `201` + `Location`, list, get, replace, delete `204`, `404`, invalid `400`, dishes filter, `/stats`), now with the staff token |
+| 3. Protected routes | Changing the menu with no token → `401`, with a broken token → `401`, as a customer → `403`. Listing customers: no token `401`, customer `403`, staff `200`. Reviews without a token: only published ones. |
+| 4. Bookings and the owner rule | A booking without an account with `status: "seated"` is stored as `confirmed` with no owner. A booking with the customer token is linked to them. Their list shows only their bookings; someone else's booking → `403`. Then, as the customer: `PATCH` of time and guests `200`, assigning a table `400`, cancelling `200`, then changing or deleting the cancelled booking `409`. Staff reopen it and assign a table, then the customer deletes it (`204`). The test bookings are deleted at the end. |
 
-Each request has a test for its exact status code. The collection variable `baseUrl` is
-`http://localhost:3000/api`; change it there if the server runs on another port.
+Every request has a test for its exact status code. The collection variable `baseUrl` is
+`http://localhost:3000/api`; change it there if the server runs on another port. Each run leaves one
+`postman.<number>@example.com` account; `npm run db:reset` removes it.
 
 ## Front end
 
@@ -389,6 +469,11 @@ checks `response.ok`, because `fetch` does not fail on a 400 or 404, and it alwa
 
 _To do: set menu and home page (setMenus, reviews, `/stats`) and the staff pages for tables,
 customers and reviews._
+
+**Since Part B, the staff pages in `public/` can no longer create, edit or delete.** They send no
+token, so the API answers `401`. This is expected: Part C replaces `public/` with a React app that
+logs in and sends the token. The menu and the booking page still work, because those endpoints are
+open.
 
 The menu page has a filter bar: a search box, a "Show" `<select>` (a category or drinks), a spice
 level `<select>` (starts on "Any level") and a "Vegetarian only" checkbox. Every change builds a new query
@@ -445,7 +530,7 @@ so it updates without reloading the page.
   before today. A booking made from that page always starts as `confirmed`.
 - **Staff pages are separate from the customer pages.** Customers do not edit tables or orders, so
   the create, edit and delete forms live under `pages/manage*.html`, linked from the home page
-  footer. There is no login, as Practice 1 does not ask for one.
+  footer. Since Part B their API calls need a staff token (see [Authentication](#authentication)).
 - **SQLite with `better-sqlite3`, one model per table.** Practice 1 kept the data in memory
   (`src/data/store.js`, lost on every restart). Now `src/models/<resource>Model.js` is the only code
   that runs SQL on its table; the controllers call the model and never write SQL. Every value goes
@@ -476,7 +561,25 @@ so it updates without reloading the page.
 - **Seed data = the website's menu.** `seed.sql` loads exactly the 29 dishes and 5 drinks of the
   menu page and the Practice 1 demo rows, plus the three of us as staff accounts and one demo customer
   with a booking, an order and a review, so the foreign keys to `users` have data to show.
+- **JWT in the `Authorization` header, not a session cookie.** It works the same in React and
+  Postman. It needs no session store, and there is no CSRF because the browser never sends the header
+  by itself. A JWT cannot be cancelled before it expires; the server loads the user on every request
+  and the token lasts 8 h, which limits the damage.
+- **Customer accounts are optional.** The menu and booking work without an account. Sign-up exists
+  (the brief asks for it) and always creates a `customer`. With an account a customer can see, change
+  and cancel their own bookings, which gives the `PATCH` a real use. Staff are the three of us.
+- **The owner and the status are decided by the server.** The owner of a booking comes from the
+  token, never from the body. A non-staff booking always starts as `confirmed`. Without this, anyone
+  could create a booking that is already "seated", or one in someone else's name.
+- **A customer changes a booking only while it is `confirmed`.** Once the restaurant has seated it,
+  marked it as a no-show, or it was cancelled, the answer is `409` and staff decide. Cancelling is
+  therefore final for a customer.
+- **A staff-only field from a customer is a 400, not a 403.** For example `tableId`, or a `status`
+  other than `cancelled`. The PATCH validator knows which fields each role may send, and 403 is kept
+  for "this booking is not yours".
+- **An unpublished review is a 404 for anyone but staff**, so its existence is not revealed.
 
 ## AI
 
 Practice 1: see AI/ai-report.docx. Practice 2: AI/ai-report-p2.docx (in progress, draft in AI/ai-report-p2-draft.md).
+

@@ -45,7 +45,7 @@
   <tr><td>0</td><td>Understanding Practice 1 with the AI: architecture, request flow, navigation; gap analysis against the Practice 2 brief</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>1</td><td>Setup: libraries, <code>.env</code> / <code>.env.example</code>, database files ignored, start script</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>2</td><td>Part A: SQLite database (migrations, seed, connection, models), controllers switched to models</td><td><span class="tag done">Done</span></td></tr>
-  <tr><td>3</td><td>Part B: users, sign-up, login, auth middleware, PATCH on reservations</td><td><span class="tag missing">To do</span></td></tr>
+  <tr><td>3</td><td>Part B: users, sign-up, login, auth middleware, PATCH on reservations</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>4</td><td>Part C: React app in <code>client/</code>, then remove <code>public/</code></td><td><span class="tag missing">To do</span></td></tr>
   <tr><td>5</td><td>Part D: AI report <code>AI/ai-report-p2.docx</code></td><td><span class="tag change">Draft started</span></td></tr>
 </table>
@@ -64,6 +64,12 @@
   <tr><td>Checked: 104 of 104 scripted API checks, Postman collection 19 of 19 on a fresh <code>db:reset</code>, data still there after a restart, no 500 in the log</td><td>(run on 6 December)</td><td>The "Done when" of Part A is met.</td></tr>
   <tr><td>README updated: run steps with <code>.env</code> and <code>db:reset</code>, demo accounts, 409, <code>/api/categories</code>, Postman CLI, design decisions about the database</td><td><code>README.md</code></td><td>The repo runs from the README alone.</td></tr>
   <tr><td>AI report draft: evidence E5–E6, iterations 1 and 2, AI-use rows for schema and models, a candidate "error we caught", new decisions</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Part A is documented while it is fresh.</td></tr>
+  <tr><td>Part B prompt, written to the brief's five criteria, with our "who can do what" table and an endpoint × role table. Before any code it asks the AI the four exploration questions.</td><td><code>AI/prompts/p2-02-auth-prompt.md</code></td><td>The second prompt quoted in full in the report. Sent to a fresh agent with no context from our planning chat; both rounds are in <code>AI/evidence/E7-part-b-prompt2-transcript.txt</code>.</td></tr>
+  <tr><td>Part B finished: sign-up, login, <code>/auth/me</code>; <code>requireAuth</code> / <code>optionalAuth</code> / <code>requireRole</code>; every route protected as decided; <code>PATCH /api/reservations/:id</code>; owner rule; reviews: only the published ones without a token</td><td><code>src/middleware/auth.js</code>, <code>src/validators/authValidator.js</code>, <code>src/controllers/authController.js</code>, <code>src/routes/auth.js</code>, the route files, the reservations and reviews controllers, <code>reservationsModel.findByUserId</code></td><td>Only staff can change the menu and see customers, tables and orders. Customers manage their own bookings. Booking still works without an account.</td></tr>
+  <tr><td>Iteration 2 of Part B: a booking by a non-staff user is always <code>confirmed</code>; a customer changes a booking only while it is <code>confirmed</code> (else 409); the customer's list is filtered in SQL</td><td><code>reservationsController.js</code>, <code>reservationsModel.js</code></td><td>Closes a gap found in the AI's own assumptions: anyone could create a booking that was already "seated".</td></tr>
+  <tr><td>Postman collection extended to 4 folders and 38 requests (login and sign-up, the Practice 1 requests with a staff token, 401/403/200, the owner rule). 38/38 requests and 69/69 assertions, twice in a row; no 500 in the log.</td><td><code>postman/paalhu.postman_collection.json</code></td><td>The "Done when" of Part B is met. The token tests run with one command (Postman CLI).</td></tr>
+  <tr><td>README: Authentication section (approach, 401 vs 403, who can do what, owner rule, example), Postman section, design decisions about auth</td><td><code>README.md</code></td><td>The brief asks the README to explain the approach.</td></tr>
+  <tr><td>AI report draft: evidence E7–E8, exploration table (the four questions), prompt 2 against the five criteria, iterations 3–5, AI-use rows for auth, a second "error we caught" candidate, new decisions</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Part B is documented while it is fresh.</td></tr>
   <tr><td>Working draft of the AI report: the four sections, evidence checklist, iteration log, AI-use table, decision log, conclusion notes</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Filled in after every step, so the final report is a conversion and an edit, not a rewrite from memory.</td></tr>
   <tr><td>First evidence screenshots (E3, E4)</td><td><code>AI/evidence/</code></td><td>The brief requires evidence for every claim in the report.</td></tr>
   <tr><td>This plan</td><td><code>docs/PAALHU-practice2-plan.pdf</code></td><td>One shared picture for the three of us of what is done and what is next.</td></tr>
@@ -83,6 +89,10 @@
   <tr><td>Seed dishes and drinks = exactly the website's menu (6 Dec)</td><td>The prompt asked for "enough rows" and the AI invented 5 items PAALHU does not serve</td></tr>
   <tr><td>A 409 has the same body as a 400: <code>{ errors: [{ field, message }] }</code> (6 Dec)</td><td>The pages already show these errors under their field; no front-end change</td></tr>
   <tr><td>Node 24 LTS for everyone (nvm-windows); <code>npm install --ignore-scripts</code> if <code>better-sqlite3</code> tries to compile (6 Dec)</td><td><code>better-sqlite3</code> did not install on Node 26</td></tr>
+  <tr><td>JWT in <code>Authorization: Bearer</code>, HS256, 8 h; bcrypt cost 10; the user is loaded from the database on every request (6 Dec)</td><td>Works in React and Postman, no session store, no CSRF; a deleted account is out at once</td></tr>
+  <tr><td>Tables, customers and orders: staff only, also for reading. Reviews: anyone reads the published ones, staff write (6 Dec)</td><td>Personal data and internal resources; reviews are moderated</td></tr>
+  <tr><td>A non-staff booking is always <code>confirmed</code>; a customer changes or deletes a booking only while it is <code>confirmed</code> (else 409) (6 Dec)</td><td>Nobody creates "seated" bookings from outside; once the restaurant has acted on a booking, staff decide</td></tr>
+  <tr><td><b>Open:</b> where the React app keeps the token (memory or <code>localStorage</code>)</td><td>The AI listed the risks of each (E7). Decide at the start of Part C</td></tr>
 </table>
 
 <h2>3. Pending work, in order</h2>
@@ -101,13 +111,14 @@
 </div>
 
 <div class="step">
-<h3>Step 3 · Part B: authentication</h3>
+<h3>Step 3 · Part B: authentication <span class="tag done">Done</span></h3>
 <table>
-  <tr><td>3.1 Explore with AI</td><td>JWT vs session cookie, where React keeps the token, bcrypt cost, 401 vs 403. Record proposals and our choice (report section 3.2).</td></tr>
-  <tr><td>3.2 Endpoints</td><td><code>POST /api/auth/signup</code> (always <code>customer</code>), <code>POST /api/auth/login</code> → token; <code>src/routes/auth.js</code>, <code>src/controllers/authController.js</code>, a validator for both.</td></tr>
-  <tr><td>3.3 Middleware</td><td><code>src/middleware/auth.js</code>: <code>requireAuth</code> (no or bad token → 401), <code>requireRole('staff')</code> (→ 403). Protect every POST/PUT/DELETE except creating a booking.</td></tr>
-  <tr><td>3.4 Owner rule + PATCH</td><td><code>PATCH /api/reservations/:id</code> (date, time, guests, notes, status); a customer only sees and changes their own (<code>userId</code> from the token, never from the body).</td></tr>
-  <tr><td>Done when</td><td>Postman: sign-up, login and one protected request (401 without token, 403 as customer, 200 as staff). README explains the chosen approach in a few lines.</td></tr>
+  <tr><td>3.1 Explore with AI</td><td>✔ The four questions are answered in prompt 2's reply (E7). The AI agreed with JWT in the header, cost 10 and 401 vs 403. Token storage in React stays open for Part C. Report section 3.2.</td></tr>
+  <tr><td>3.2 Endpoints</td><td>✔ <code>POST /api/auth/signup</code> (always <code>customer</code>, 409 if the email is taken), <code>POST /api/auth/login</code> (the same 401 for an unknown email and a wrong password), <code>GET /api/auth/me</code>.</td></tr>
+  <tr><td>3.3 Middleware</td><td>✔ <code>requireAuth</code> (401), <code>optionalAuth</code>, <code>requireRole('staff')</code> (403). Writing is staff only everywhere except creating a booking. Tables, customers and orders are staff only also for reading.</td></tr>
+  <tr><td>3.4 Owner rule + PATCH</td><td>✔ <code>PATCH /api/reservations/:id</code>. A customer sees, changes and deletes only their own bookings, and only while they are <code>confirmed</code>. The owner comes from the token. Iterations 3–5 in the report.</td></tr>
+  <tr><td>Done when</td><td>✔ Postman 38/38 requests and 69/69 assertions (sign-up, login, 401 / 403 / 200, the owner rule). README has an Authentication section. Left for us: review the diff and commit, screenshot for E8 (section 4).</td></tr>
+  <tr><td>Side effect</td><td>The staff pages in <code>public/</code> now get 401 when they write (they send no token). Expected: Part C replaces them.</td></tr>
   <tr><td>Improves</td><td>Today anyone can delete the menu. After this only staff can, and customers can manage their own bookings.</td></tr>
 </table>
 </div>
@@ -139,6 +150,8 @@
   <li>Screenshots (cropped) of the AI's answers for E1–E4: architecture, PATCH and navigation, gap analysis, optional customer accounts</li>
   <li>Part A: review the diff and commit it; check the date of E5; decide whether the E5 transcript is enough evidence (there is no share link); cropped screenshots for E6 (the <code>CHECK constraint failed</code> error, the seed-vs-menu comparison, the final test results)</li>
   <li>Each member, after pulling Part A: Node 24 LTS, <code>npm install</code> (<code>npm install --ignore-scripts</code> if <code>better-sqlite3</code> fails to build), then <code>npm run db:reset</code></li>
+  <li>Part B: review the diff and commit it; read and be able to explain <code>src/middleware/auth.js</code> and <code>reservationsController.js</code>; cropped screenshot of the Postman CLI summary for E8; decide whether the E7 transcript is enough evidence (as for E5)</li>
+  <li>Before Part C: decide where the React app keeps the token (memory or <code>localStorage</code>; the risks are in report section 3.2)</li>
   <li>Write in the report who led each part and who reviewed the AI's output</li>
   <li>Each member: copy <code>.env.example</code> to <code>.env</code> and set their own <code>JWT_SECRET</code> after pulling</li>
   <li>Be able to explain every line we submit: code we cannot explain counts as code we did not write</li>

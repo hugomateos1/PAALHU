@@ -22,6 +22,7 @@ const SET = {
 export function createReservationsModel(db) {
   const all = db.prepare(`${SELECT} ORDER BY id`);
   const byId = db.prepare(`${SELECT} WHERE id = ?`);
+  const byUser = db.prepare(`${SELECT} WHERE user_id = ? ORDER BY id`);
   const insert = db.prepare(`
     INSERT INTO reservations (name, phone, date, time, guests, status, notes, table_id, user_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -33,6 +34,11 @@ export function createReservationsModel(db) {
 
   function findById(id) {
     return byId.get(id) ?? null;
+  }
+
+  // The bookings linked to one account (a customer's own list). Filtered in SQL, like the dish filters.
+  function findByUserId(userId) {
+    return byUser.all(userId);
   }
 
   function create(fields) {
@@ -57,5 +63,5 @@ export function createReservationsModel(db) {
     return del.run(id).changes > 0;
   }
 
-  return { findAll, findById, create, update, remove };
+  return { findAll, findById, findByUserId, create, update, remove };
 }
