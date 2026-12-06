@@ -35,7 +35,7 @@
 <body>
 
 <h1>PAALHU: Practice 2 plan</h1>
-<div class="sub">Web Application Programming (G247) · Hugo Mateos, Pablo Cuenllas, Álvaro Morillo · updated 6 December 2026 · Repository: <code>github.com/hugomateos1/PAALHU</code> (branch <code>main</code>)</div>
+<div class="sub">Web Application Programming (G247) · Hugo Mateos, Pablo Cuenllas, Álvaro Morillo · updated 6 December 2026 · Repository: <code>github.com/hugomateos1/PAALHU</code> (branch <code>Practice-2</code>, not merged into <code>main</code> yet)</div>
 
 <div class="box">Practice 2 takes the Practice 1 app three steps further: the in-memory store becomes a <b>SQLite database</b> (Part A), the API gets <b>sign-up, login and protected routes</b> (Part B), and <code>public/</code> becomes a <b>React app</b> in <code>client/</code> (Part C). Part D is a 5–6 page report on how we worked with AI, graded on the <b>process</b>: prompts, iterations, what we kept, changed or rejected, with evidence. This document lists what is done, what each piece is for, and what is left, in order.</div>
 
@@ -43,11 +43,12 @@
 <table>
   <tr><th>Step</th><th>What</th><th>Status</th></tr>
   <tr><td>0</td><td>Understanding Practice 1 with the AI: architecture, request flow, navigation; gap analysis against the Practice 2 brief</td><td><span class="tag done">Done</span></td></tr>
-  <tr><td>1</td><td>Setup: libraries, <code>.env</code> / <code>.env.example</code>, database files ignored, start script</td><td><span class="tag done">Done</span></td></tr>
+  <tr><td>1</td><td>Setup: libraries, <code>.en
+    v</code> / <code>.env.example</code>, database files ignored, start script</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>2</td><td>Part A: SQLite database (migrations, seed, connection, models), controllers switched to models</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>3</td><td>Part B: users, sign-up, login, auth middleware, PATCH on reservations</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>4</td><td>Part C: React app in <code>client/</code>, then remove <code>public/</code></td><td><span class="tag done">Done</span></td></tr>
-  <tr><td>5</td><td>Part D: AI report <code>AI/ai-report-p2.docx</code></td><td><span class="tag change">Draft started</span></td></tr>
+  <tr><td>5</td><td>Part D: AI report <code>AI/ai-report-p2.docx</code></td><td><span class="tag change">In progress</span> Parts A–C written in the draft; evidence and team parts pending (sections 4 and 5)</td></tr>
 </table>
 
 <h2>2. Work already done, and what it is for</h2>
@@ -77,7 +78,9 @@
   <tr><td>Checked: 48 of 48 scripted browser checks (filters, booking, sign-up, my bookings, 403 page for customers, staff create/edit/delete, table assignment, set-menu price in the nav, expired token, phone width); Postman still 38/38 and 69/69; lint clean</td><td>(run on 6 December)</td><td>The "Done when" of Part C is met.</td></tr>
   <tr><td>README: run steps with <code>npm run build</code> and <code>npm run dev</code>, front-end section (structure, page × endpoint table, token, hooks), <code>/api/options</code>, design decisions</td><td><code>README.md</code></td><td>The repo runs from the README alone.</td></tr>
   <tr><td>Working draft of the AI report: the four sections, evidence checklist, iteration log, AI-use table, decision log, conclusion notes</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Filled in after every step, so the final report is a conversion and an edit, not a rewrite from memory.</td></tr>
-  <tr><td>First evidence screenshots (E3, E4)</td><td><code>AI/evidence/</code></td><td>The brief requires evidence for every claim in the report.</td></tr>
+  <tr><td><b>Part C checked by Hugo</b> (responsible for Part C; Pablo wrote the code): fresh <code>npm install</code> → <code>db:reset</code> → <code>build</code> → <code>start</code>; Postman 38/38 requests, 69/69 assertions; lint clean; routes checked by hand; code read against the old <code>public/js</code>; manual click-through as visitor, customer and staff, everything works. Two stale README design decisions fixed.</td><td><code>README.md</code>, <code>AI/evidence/E10-*</code></td><td>Part C is verified in a second copy of the repo, and the README matches the code.</td></tr>
+  <tr><td>Report draft, Part C (Hugo): section 3.3 (what was built, the three new hooks with an honest before/after, iterations 6–7, what we learned), token decision closed, Part C rows in the AI-use table and decision log; E3 date corrected to 26 Nov</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Part C is documented. Iteration 6 still needs Pablo's input (E9).</td></tr>
+  <tr><td>Evidence collected by Hugo: E1–E4 transcripts (from his Claude Code session file, unedited), E10 Postman run and 5 screenshots of the site</td><td><code>AI/evidence/</code></td><td>The brief requires evidence for every claim in the report. See section 4 for what each E-item is.</td></tr>
   <tr><td>This plan</td><td><code>docs/PAALHU-practice2-plan.pdf</code></td><td>One shared picture for the three of us of what is done and what is next.</td></tr>
 </table>
 
@@ -154,15 +157,54 @@
 </table>
 </div>
 
-<h2>4. What only we can do</h2>
+<h2>4. Evidence: what each E-item is</h2>
+<div class="box">The brief says <b>every claim in the AI report needs evidence</b>: a cropped screenshot, a share link, or the saved conversation. Each piece of evidence has a number, <b>E1 to E10</b>, in the order things happened. The report cites them (for example "see E7"), and the evidence checklist at the top of <code>AI/ai-report-p2-draft.md</code> lists them. Every file goes in <code>AI/evidence/</code>, named <code>E&lt;number&gt;-&lt;what&gt;</code>.</div>
+<table>
+  <tr><th>E</th><th>Date</th><th>What it proves</th><th>Whose</th><th>Status</th><th>What is left</th></tr>
+  <tr><td>E1</td><td>19 Nov</td><td>The AI explains the Practice 1 architecture and how a request is processed</td><td>Hugo</td><td><span class="tag done">Done</span></td><td>—</td></tr>
+  <tr><td>E2</td><td>19 Nov</td><td>Hugo's idea of a price update corrected (PUT, not PATCH); PATCH for statuses; navigation; set menu price written in the HTML</td><td>Hugo</td><td><span class="tag done">Done</span></td><td>—</td></tr>
+  <tr><td>E3</td><td>26 Nov</td><td>Gap analysis against the Practice 2 brief; proposed relationships</td><td>Hugo</td><td><span class="tag done">Done</span></td><td>—</td></tr>
+  <tr><td>E4</td><td>1 Dec</td><td>Team decisions; optional customer accounts and UNIQUE accepted</td><td>Hugo</td><td><span class="tag done">Done</span></td><td>—</td></tr>
+  <tr><td>E5</td><td>3 Dec?</td><td>Part A: prompt 1 (database) and the AI's answer</td><td>Álvaro</td><td><span class="tag change">Check</span></td><td>Confirm the date. Decide with the team: the file was shortened in commit <code>5cd54c0</code>; the full version is in commit <code>80ef335</code></td></tr>
+  <tr><td>E6</td><td>6 Dec</td><td>Part A check: <code>db:reset</code> fails, invented dishes found, 104 API checks + Postman 19/19</td><td>Álvaro</td><td><span class="tag missing">Missing</span></td><td>Cropped screenshots: the <code>CHECK constraint failed</code> error, the seed-vs-menu comparison, the final test results</td></tr>
+  <tr><td>E7</td><td>6 Dec</td><td>Part B: prompt 2 (auth) to a fresh agent, its answer, and the second round with 3 fixes</td><td>Álvaro</td><td><span class="tag change">Check</span></td><td>Same decision as E5: the transcript was shortened; restore the full version from <code>80ef335</code> or keep the summary</td></tr>
+  <tr><td>E8</td><td>6 Dec</td><td>Part B check: code copied into the repo, Postman 38/38 and 69/69 twice</td><td>Álvaro</td><td><span class="tag missing">Missing</span></td><td>Cropped screenshot of the Postman CLI summary table</td></tr>
+  <tr><td>E9</td><td>6 Dec?</td><td>Part C: the conversation in which the React app was built (prompts, answers, what was fixed)</td><td>Pablo</td><td><span class="tag missing">Missing</span></td><td>Save or summarise the Part C AI conversation (like E5/E7). <code>ia1.txt</code> is Practice 1, not Part C</td></tr>
+  <tr><td>E10</td><td>6 Dec</td><td>Part C check by Hugo: Postman run (38/38, 69/69) and screenshots of the site (menu filter, my bookings, staff-only page, staff dishes, staff reservations)</td><td>Hugo</td><td><span class="tag done">Done</span></td><td>—</td></tr>
+</table>
+
+<h2>5. What is left, per person</h2>
+
+<h3>Hugo</h3>
 <ul class="check">
-  <li>Screenshots (cropped) of the AI's answers for E1–E4: architecture, PATCH and navigation, gap analysis, optional customer accounts</li>
-  <li>Part A: review the diff and commit it; check the date of E5; decide whether the E5 transcript is enough evidence (there is no share link); cropped screenshots for E6 (the <code>CHECK constraint failed</code> error, the seed-vs-menu comparison, the final test results)</li>
-  <li>Each member, after pulling Part A: Node 24 LTS, <code>npm install</code> (<code>npm install --ignore-scripts</code> if <code>better-sqlite3</code> fails to build), then <code>npm run db:reset</code></li>
-  <li>Part B: review the diff and commit it; read and be able to explain <code>src/middleware/auth.js</code> and <code>reservationsController.js</code>; cropped screenshot of the Postman CLI summary for E8; decide whether the E7 transcript is enough evidence (as for E5)</li>
-  <li>Part C: review the diff and commit it (<code>client/</code> is new, <code>public/</code> is deleted); after pulling, run <code>npm install</code> and <code>npm run build</code>; save the Part C conversation as evidence (E9) and take cropped screenshots of the site (menu filters, my bookings, a staff page); write report section 3.3 (the hooks) and mark the token decision as taken</li>
-  <li>Write in the report who led each part and who reviewed the AI's output</li>
-  <li>Each member: copy <code>.env.example</code> to <code>.env</code> and set their own <code>JWT_SECRET</code> after pulling</li>
+  <li>Read the Part C code well enough to defend it (<code>App.jsx</code>, <code>api.js</code>, <code>AuthContext</code>, <code>useFetch</code>, <code>useForm</code>, <code>MyBookings</code>, <code>Menu</code>, <code>ResourceManager</code>)</li>
+  <li>With Pablo: fill in iteration 6 of the report once E9 exists</li>
+</ul>
+
+<h3>Pablo</h3>
+<ul class="check">
+  <li><b>E9:</b> save or summarise the AI conversation used to build the React app</li>
+  <li>Report, iteration 6 (section 3.3): the prompt(s) used, what was wrong in the first answer and how it was found, what was changed</li>
+  <li>Report, AI-use table: what was changed or rejected from the AI's React code; conclusions: where AI saved time while building Part C</li>
+  <li>Confirm the credit line: Hugo responsible for Part C (check, document, defend), Pablo wrote the code</li>
+</ul>
+
+<h3>Álvaro</h3>
+<ul class="check">
+  <li><b>E5:</b> confirm the date. <b>E6:</b> the three screenshots. <b>E8:</b> the Postman CLI screenshot</li>
+  <li>Report, Part A: who wrote or edited prompt 1 and what changed from the draft; who reviewed the controller diff; "what we learned"</li>
+  <li>Report, Part B: who reviewed prompt 2; who can explain <code>auth.js</code> and <code>reservationsController.js</code>; "what we learned"; keep or change the sentence "the AI agreed with every choice we had already made"</li>
+</ul>
+
+<h3>All three</h3>
+<ul class="check">
+  <li>Decide on E5 / E7: restore the full transcripts from commit <code>80ef335</code> (safer for the brief) or keep the short summaries</li>
+  <li>Report, introduction: who led Parts A, B and D; any other AI tool used. Section 2: what we did not know before each part</li>
+  <li>Report, conclusions: where AI cost time; which "error we caught" to use (Part A invented dishes, or Part B "seated" bookings); what we would do differently</li>
+  <li>Review the <code>Practice-2</code> branch and merge it into <code>main</code> (it fast-forwards, no conflicts)</li>
+  <li>Each member after pulling: Node 24 LTS, <code>npm install</code> (<code>--ignore-scripts</code> if <code>better-sqlite3</code> fails), copy <code>.env.example</code> to <code>.env</code> with your own <code>JWT_SECRET</code>, <code>npm run db:reset</code>, <code>npm run build</code></li>
+  <li>Part D: turn the draft into <code>AI/ai-report-p2.docx</code> (5–6 pages, the four sections, evidence for every claim)</li>
+  <li>Final check from a clean clone with the README only; no secret in the git history</li>
   <li>Be able to explain every line we submit: code we cannot explain counts as code we did not write</li>
 </ul>
 
