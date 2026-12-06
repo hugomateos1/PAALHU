@@ -1,0 +1,135 @@
+E2 - PUT vs PATCH and page navigation (19 Nov 2026)
+Source: Claude Code (VS Code extension) session 03ce748b-bdaa-4b56-b94b-b134a30f6d68, exported unedited from the local session file.
+Tool calls are shown as one-line notes [tool]; tool outputs (file contents, command output) are left out.
+
+==============================================================================
+USER (2026-11-19T11:00:17.213Z)
+==============================================================================
+so how it works is: for example. you want to update a price. the routes of the dishes are mapped with a patch to update the price.this is aswell m apped to a controller, which reads the request and calls the validators. if the new price meets the conditions, then the controller prints the status code and calls the store, which is like our database, and the price is updated
+
+--- AI ---
+You've basically got it. A few details need correcting:
+
+1. **It's PUT, not PATCH.** There's no PATCH route. [src/routes/dishes.js:12](src/routes/dishes.js#L12) maps `PUT /api/dishes/:id` to `replaceDish`. PUT replaces the **whole dish**, so the browser sends every field (name, category, price, spiceLevel, vegetarian, available), even if only the price changed. With PATCH you could send just the price, but that isn't implemented.
+
+2. **The request passes through app.js before reaching the router.** It goes through the logger, then `express.json()` (which turns the body into `req.body`), and then app.js hands anything under `/api/dishes` to the dishes router.
+
+3. **The controller checks that the dish exists first, then validates.** In [dishesController.js:72-80](src/controllers/dishesController.js#L72-L80):
+   - Is there a dish with that id? If not, it answers **404** and stops.
+   - It calls `validateDish(req.body)`. If anything is wrong, it answers **400** with every error and stops.
+   - Only if both pass does it call the store.
+
+4. **The store comes before the status code.** The controller calls `store.update(...)` first, and then sends the response with the updated dish. The status is **200**, which Express uses by default.
+
+5. **"Prints" isn't quite the right word.** The controller **sends** an HTTP response back to the browser: a status code plus JSON. The only thing that prints, to the server console, is the logger, once the response has gone out.
+
+6. **The store is like a database, but in memory.** The price is changed in a JavaScript array, so it goes back to the original value when the server restarts.
+
+The full chain for updating a price:
+
+```
+Browser: PUT /api/dishes/12  { ...whole dish, price: 13.50 }
+  → logger (starts timer)
+  → express.json (body → req.body)
+  → app.js: /api/dishes → dishes router
+  → router: PUT /:id → replaceDish
+  → controller: dish 12 exists?        no → 404
+  → controller: validateDish(body) ok? no → 400 + list of errors
+  → store.update('dishes', 12, cleanDish)
+  → controller sends 200 + updated dish
+  → logger prints "PUT /api/dishes/12 200 2.1ms"
+Browser: shows "Dish #12 saved." and reloads the list
+```
+
+==============================================================================
+USER (2026-11-19T11:01:46.722Z)
+==============================================================================
+should we implement a patch for some entities instead of a put? what do you think? and now, tell me how it works when a user is navigating through the page
+
+--- AI ---
+To explain navigation properly, I'll check how the pages link to each other and which scripts each one loads.
+
+[tool: Grep - <script|<link rel="stylesheet"|href="[^"#]*\.html"]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\public\js\chat.js]
+--- AI ---
+## 1. Should you add PATCH?
+
+**Yes, but only for quick status changes. Keep PUT for full edits.**
+
+Right now changing one field means sending the whole object. That's fine when staff edit a dish in the form, because the form already holds every field. It's clumsy for the most common actions in a restaurant, which change only **one field**:
+
+| Entity | Typical one-field change | Field |
+|---|---|---|
+| Reservations | Guest arrives, cancels or doesn't show | `status`: confirmed → seated / cancelled / no-show |
+| Orders | Kitchen workflow | `status`: received → confirmed → ready → delivered |
+| Dishes | "We ran out of lamb tonight" | `available`: true → false |
+| Reviews | Approve a review | `published` |
+
+PATCH would make these one-click buttons, like `PATCH /api/orders/2 { "status": "ready" }`. It also avoids a real problem with PUT: two staff members have the same reservation open, one marks it "seated", and the other saves an old form. That PUT puts back the old values. A PATCH only touches the field it sends.
+
+**The cost:** your validators currently require **every** field. PATCH needs this logic:
+1. Find the item (404 if it doesn't exist).
+2. Accept only the allowed fields for a patch, for example `status` only. An empty body or an unknown field gives 400.
+3. Merge with the existing item: `{ ...existing, ...patch }`.
+4. Run the **existing** validator on the merged result. That reuses your rules and catches cross-field cases, like an order switched to "delivery" without an address.
+5. Call `store.update`.
+
+**My recommendation:** add `PATCH /api/reservations/:id`, `PATCH /api/orders/:id` and `PATCH /api/dishes/:id`. Limit them to status and availability, add quick buttons to the staff lists, and leave customers, tables, drinks and set menus with PUT only. If you'd like, I can implement it.
+
+## 2. What happens when someone navigates the site
+
+The site is **multi-page**. Each page is a separate HTML file in [public/pages/](public/pages/), and clicking a link loads a **whole new page**. It is not a single-page app.
+
+### First visit: `http://localhost:3000/`
+
+```
+GET /
+  → logger → express.json (no body, does nothing)
+  → app.js: app.get('/') → 302 redirect to /pages/index.html
+GET /pages/index.html
+  → logger → not /api/... → express.static finds public/pages/index.html → 200 + HTML
+```
+
+The browser reads the HTML and finds more files it needs, so it sends one GET for each:
+
+```
+GET /css/styles.css   → express.static → 200
+GET /css/chat.css     → express.static → 200
+GET /js/chat.js       → express.static → 200
+GET /images/...       → express.static → 200
+```
+
+(`../css/styles.css` written in `/pages/index.html` resolves to `/css/styles.css`.)
+
+Then the scripts run. On the home page only [chat.js](public/js/chat.js) runs. It calls **`GET /api/chat/status`**, which goes through logger, the chat router and `status()` and answers `{ enabled: false }`, so the chat button stays hidden.
+
+Each of those requests goes through the same chain as an API call. The difference is that it stops at **express.static** (a file) instead of a router (data). If no file matches, it falls through to the JSON 404.
+
+### Clicking around
+
+| Page | Files the server sends | API requests its script makes |
+|---|---|---|
+| **Home** `index.html` | HTML, CSS, chat.js | `GET /api/chat/status` |
+| **Set menu** `set-menu.html` | HTML, CSS | **none**, the content is written in the HTML |
+| **Spice guide** `spice_guide.html` | HTML, CSS | **none** |
+| **Menu** `menu.html` | HTML, CSS, menu.js, api.js | `GET /api/dishes?available=true` + `GET /api/drinks` on load, then again on every filter change |
+| **Book a table** `booking.html` | HTML, CSS, chat.js, booking.js, api.js, forms.js | `GET /api/chat/status`; `POST /api/reservations` on submit |
+| **Staff home** `manage.html` (link in the home page footer) | HTML, CSS | none |
+| **Staff pages** `manage-*.html` | HTML, CSS, manage-x.js, crud.js, api.js, forms.js | `GET /api/<resource>` to fill the table; POST/PUT/DELETE when staff save or delete |
+
+Scripts loaded with `type="module"` pull in their own imports. That's why the menu page also downloads `api.js`: [menu.js](public/js/menu.js) imports it.
+
+So there are **two kinds of page**:
+- **Static pages** (home, set menu, spice guide, staff home): the HTML already contains everything, and the server sends the file as it is.
+- **Dynamic pages** (menu, booking, staff pages): the HTML is an empty shell (a form, an empty list). The JavaScript then asks the API for the data and draws it in the browser.
+
+### What carries over between pages
+
+Almost nothing, because each click starts the page from scratch. The only thing kept is the chat session id, which chat.js saves in `sessionStorage` so the conversation survives moving between pages.
+
+### Prices written into the HTML
+
+The set menu price (€12.90) is written into the HTML: it's in every navigation bar and on [set-menu.html](public/pages/set-menu.html). It is **not** read from `/api/setMenus`. If staff change the set menu price on `manage-set-menus.html`, the API and the store update, but the public pages keep showing €12.90.
+
+The menu page doesn't have this problem, because it always asks the API. To fix it, set-menu.html would need a small script that calls `GET /api/setMenus` the way menu.js does. I can add that if you want.
+

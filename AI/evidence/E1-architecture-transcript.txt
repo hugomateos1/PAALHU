@@ -1,0 +1,200 @@
+E1 - AI explains the Practice 1 architecture and the request flow (19 Nov 2026)
+Source: Claude Code (VS Code extension) session 03ce748b-bdaa-4b56-b94b-b134a30f6d68, exported unedited from the local session file.
+Tool calls are shown as one-line notes [tool]; tool outputs (file contents, command output) are left out.
+
+==============================================================================
+USER (2026-11-19T10:51:50.270Z)
+==============================================================================
+I would like you to explain me the architecture of my web page. I also would llike to know what is the process that follows when someone , for example, makes a reservation, or clicks in a product; or when us , as staff, create a new dish or update a price or whatever. By this, I mean that what is the query or what are the possible queries in our web page, and what is the processs they take( what does it run fiest if the route or the validateors or whatever, then what, what it chekcks... also, tell me what is the function of each part)
+
+--- AI ---
+I'll start by mapping the project structure.
+
+[tool: PowerShell - List tracked source files in the repo]
+--- AI ---
+Manageable size — I'll read the backend core files directly.
+
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\app.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\server.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\routes\reservations.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\controllers\reservationsController.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\validators\reservationsValidator.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\data\store.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\middleware\errorHandler.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\middleware\logger.js]
+--- AI ---
+Now the shared validators, the dishes flow, and the chat.
+
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\validators\common.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\validators.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\controllers\dishesController.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\validators\dishesValidator.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\routes\dishes.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\controllers\chatController.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\routes\chat.js]
+--- AI ---
+Now the frontend side: how the browser calls the API.
+
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\public\js\api.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\public\js\booking.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\public\js\crud.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\public\js\manage-dishes.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\public\js\menu.js]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\public\js\forms.js]
+--- AI ---
+Let me list every endpoint across all routers and check for any special rules in the other validators.
+
+[tool: Grep - router\.(get|post|put|patch|delete)]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\src\validators\ordersValidator.js]
+--- AI ---
+One check: the reservation validator requires a `status`, so I want to see how the public booking form supplies it.
+
+[tool: Grep - name="status"|type="hidden"]
+--- AI ---
+# How the PAALHU website works
+
+## 1. The overall architecture
+
+There are two halves. The **front end** is what runs in the browser. The **back end** is the Node/Express server that answers requests.
+
+```
+BROWSER (public/)                              SERVER (src/)
+──────────────────                             ─────────────────────────────────────────────
+pages/*.html  (what you see)                   server.js      → starts the app on port 3000
+js/menu.js, booking.js, crud.js…  ──fetch──►   app.js         → global middleware + mounts routers
+js/forms.js   (read/check forms)               middleware/    → logger, errorHandler
+js/api.js     (the ONLY fetch())               routes/        → URL + HTTP method → which function
+                                               controllers/   → the logic of each endpoint
+                                               validators/    → "is this data well formed?"
+                                               data/store.js  → the data (in memory)
+```
+
+What each part does:
+
+| Part | File(s) | Job |
+|---|---|---|
+| **server.js** | [src/server.js](src/server.js) | Sets the timezone to Madrid and starts listening on port 3000. Nothing else. |
+| **app.js** | [src/app.js](src/app.js) | Builds the Express app and sets the order every request goes through: logger, JSON parser, API routers, static files, 404, error handler. |
+| **logger** | [src/middleware/logger.js](src/middleware/logger.js) | Starts a timer for each request. When the answer is sent it prints `POST /api/reservations 201 3.2ms`. |
+| **express.json** | built in | Turns the request body text into `req.body`. Bodies over 16 kB or with broken JSON are rejected. |
+| **routes/** | [src/routes/](src/routes/) | Only a map from method + path to a controller function. No logic. |
+| **controllers/** | [src/controllers/](src/controllers/) | One function per endpoint: read the request, call the validator, call the store, pick the status code. |
+| **validators/** | [src/validators/](src/validators/) | Check every field, collect **all** the errors, and return `{ valid, errors, value }`. `value` is a clean copy with only the allowed fields. |
+| **common.js** | [src/validators/common.js](src/validators/common.js) | Shared checks: phone (9 digits, strips +34), real date, HH:MM time, search text. |
+| **store.js** | [src/data/store.js](src/data/store.js) | The only file that touches the data: `getAll`, `getById`, `create`, `update`, `remove`. The data lives in memory, so it **resets to the seed data whenever the server restarts**. |
+| **errorHandler** | [src/middleware/errorHandler.js](src/middleware/errorHandler.js) | Safety net. Broken JSON gives 400, an unexpected crash gives 500 with "Server error." The stack trace goes only to the console. |
+| **validators.js** | [src/validators.js](src/validators.js) | A second set of validators used only by the chat and the order pricer. They check one value at a time and throw an error, instead of returning a list. |
+
+**Important:** the validators are not middleware in the routes. The controller calls them itself, as its first step.
+
+## 2. All the possible requests (the API)
+
+Seven resources follow the same pattern: **dishes, drinks, setMenus, tables, customers, reservations, orders, reviews** (eight, counting all of them).
+
+| Method + URL | What it does | Possible answers |
+|---|---|---|
+| `GET /api/<resource>` | List all of them | 200 |
+| `GET /api/<resource>/:id` | Get one | 200, or 404 |
+| `POST /api/<resource>` | Create one | 201 + `Location` header, or 400 with every error |
+| `PUT /api/<resource>/:id` | Replace one completely | 200, 404 or 400 |
+| `DELETE /api/<resource>/:id` | Delete one | 204 (no body), or 404 |
+
+Extras:
+- `GET /api/dishes?search=&category=&spiceLevel=&vegetarian=&available=`: filtering done on the server.
+- `GET /api/drinks?search=`
+- `GET /api/dishes/stats`: totals, average price and dishes per category, calculated fresh on every call. It is declared before `/:id` so that "stats" isn't read as an id.
+- `GET /api/health`: answers "ok" while the server is up.
+- `GET /api/chat/status` and `POST /api/chat`: the chatbot.
+- Any other URL is looked for as a file in `public/`. If none exists, the answer is a JSON 404.
+
+## 3. Example flows, step by step
+
+### A) A customer makes a reservation (booking page)
+
+**In the browser** ([public/js/booking.js](public/js/booking.js)):
+1. The date picker's minimum is set to today, so past dates can't be picked.
+2. On "Submit", `preventDefault()` stops the page from reloading.
+3. `readForm()` ([forms.js](public/js/forms.js)) builds the body and converts the types: number inputs become numbers, everything else becomes trimmed text. A **hidden input adds `status: "confirmed"`**.
+4. `checkForm()` runs the HTML rules (`required`, `minlength`, `pattern`…). If any fail, the errors appear under each field and **nothing is sent**.
+5. `apiRequest('POST', '/reservations', body)` ([api.js](public/js/api.js)) sends the JSON with `fetch`.
+
+**On the server:**
+6. **logger** starts its timer.
+7. **express.json** parses the body. Broken JSON goes straight to errorHandler, which answers 400 "Invalid request."
+8. **app.js** sees `/api/reservations` and passes it to the reservations router.
+9. **The router** sees `POST /` and calls `createReservation`.
+10. **The controller** calls `validateReservation(req.body)`, which checks:
+    - name: 3 to 50 characters
+    - phone: 9 digits after cleaning
+    - date: a real date in YYYY-MM-DD
+    - time: HH:MM
+    - guests: a whole number from 1 to 12
+    - status: one of confirmed, seated, cancelled or no-show
+    - notes: optional, at most 500 characters
+11. If anything is wrong, the answer is **400 `{ errors: [{field, message}, …] }`** with every problem at once.
+12. If everything is valid, `store.create('reservations', value)` gives it the next id (the client never chooses the id) and adds it to the array.
+13. The answer is **201** with a `Location: /api/reservations/4` header and the new booking.
+14. **logger** prints the line.
+
+**Back in the browser:**
+15. `apiRequest` turns any answer into `{ ok, status, data, errors }`.
+16. If it failed, the server's errors appear under the matching fields, the same way the browser's own errors do. If it worked, the page says "Thank you, Ana! … Booking number: 4."
+
+⚠️ This flow **only checks the format**. It does not check whether the restaurant is open or whether a table is free (the validator's own comment says so). That kind of check only exists in the chat's booking register.
+
+### B) A customer browses the menu or filters dishes
+
+The menu doesn't have product pages to click into. Changing a filter or typing in the search box triggers a new request:
+
+1. [menu.js](public/js/menu.js) reads the filters and builds a query string, always including `available=true`.
+2. Typing waits 300 ms after the last key. The other filters fire immediately.
+3. It sends `GET /api/dishes?…` and `GET /api/drinks?…` **in parallel**.
+4. Server: router, then `listDishes`, then `validateDishQuery`. This checks that the category is in the list, the spice level is "0" to "5", and vegetarian/available are "true" or "false". A repeated parameter is an error. If anything is wrong the answer is 400.
+5. The controller takes `store.getAll('dishes')`, applies each filter in turn, and answers 200 with the matching dishes.
+6. The browser numbers each request and ignores answers to outdated ones. That way fast typing never shows an old result. Dishes are grouped into sections and drawn with `textContent`, never `innerHTML`, so data is never read as HTML.
+
+### C) Staff create a new dish or change a price
+
+All staff pages (`manage-*.html`) share one engine, [crud.js](public/js/crud.js). [manage-dishes.js](public/js/manage-dishes.js) only describes the dish columns.
+
+**Opening the page:** `GET /api/dishes` fills the table.
+
+**Creating a dish:**
+1. Fill in the form and click Save. `readForm` and `checkForm` run first, as in the booking flow.
+2. `POST /api/dishes`, then router, then `createDish`, then `validateDish` checks:
+   - name: 2 to 60 characters
+   - category: in the fixed list
+   - price: a number from 0.50 to 50
+   - spiceLevel: a whole number from 0 to 5
+   - vegetarian and available: true or false
+3. Unknown fields, and any `id` the client sends, are dropped.
+4. `store.create`, then 201. The page shows "Dish #30 created." and reloads the list.
+
+**Changing a price:**
+1. Click "Edit". `fillForm` puts the dish's values into the form, and `editingId` remembers which dish it is.
+2. Change the price and save. The page sends **`PUT /api/dishes/12`** with the **whole** dish, not just the price.
+3. In `replaceDish`, the first check is whether the dish exists (404 if not). The second is `validateDish` (400 if it fails).
+4. `store.update` replaces the whole object and keeps the id. The answer is 200.
+
+**Deleting:** a `confirm()` dialog, then `DELETE /api/dishes/12`, then `store.remove`, then 204. The list reloads.
+
+Drinks, set menus, tables, customers, orders and reviews work exactly the same way. Only the validator rules change. For example, orders require an `address` only when `type` is "delivery".
+
+### D) The chatbot (a separate path)
+
+`POST /api/chat`, then [chatController.js](src/controllers/chatController.js). It is **currently disabled** (`CHAT_ENABLED = false`), so it answers 503. The chat button hides itself after asking `GET /api/chat/status`.
+
+Once a model is connected, it would work like this:
+- It keeps one session per conversation, with limits: 40 turns, sessions expire after 2 hours, and one message at a time.
+- The model calls tools such as `check_availability` and `create_booking`. Each tool's input is validated with [validators.js](src/validators.js), which also requires the date to be after today.
+- The tools use the **booking skill's register** ([bookings-core.mjs](.claude/skills/paalhu-bookings/bookings-core.mjs)). That register does check shifts, tables and the waiting list.
+
+## 4. Things worth knowing
+
+1. **Two separate booking systems.** Bookings from the web form go to `store.js`, which is in memory and checks no availability. Bookings from the chat go to the skill's register, which is a file and does check tables and shifts. They don't see each other.
+2. **The data disappears on restart.** `store.js` is in memory. It was designed so a real database can replace it later without changing the controllers.
+3. **There's no login.** Anyone who knows the URL can call `PUT` or `DELETE` on dishes or reservations, including from Postman. errorHandler already has a slot for 401, so login seems planned.
+4. **Everything is validated twice.** The browser checks first, which is quick and friendly for the user. The server checks again, and that check is the one that actually protects the data, because anyone can skip the browser. Both use the same rules and the same messages.
+
+I can turn this into a diagram page if you'd like something to share with the rest of the team.
+

@@ -571,16 +571,16 @@ off and is not part of Practice 2. The chat endpoints (`/api/chat`) are still in
   `required`, `min`, `max`, `pattern` and the validator's own message in `data-message`), so most
   mistakes are shown without a request. The server always checks again, because a client can be
   bypassed (Postman, curl); its 400 messages are shown under the same fields.
-- **Fixed `<select>` lists copy the validators.** Drink type, set menu service, reservation status
-  and order type and status have exactly the values of the lists in `src/validators/`, with a
-  comment in the HTML saying which constant they copy.
+- **Fixed `<select>` lists come from the validators through the API.** Drink type, set menu service,
+  reservation status and order type and status are the lists in `src/validators/`, returned by
+  `GET /api/options` (see below); the React app never copies them.
 - **Reservations validate the format only.** The API checks that the date is real, the time is
   `HH:MM` and there are 1 to 12 guests, but not opening hours or free tables. Staff may also record
   past or unusual bookings. The customer booking page adds one extra rule in the browser: no day
   before today. A booking made from that page always starts as `confirmed`.
 - **Staff pages are separate from the customer pages.** Customers do not edit tables or orders, so
-  the create, edit and delete forms live under `pages/manage*.html`, linked from the home page
-  footer. Since Part B their API calls need a staff token (see [Authentication](#authentication)).
+  the create, edit and delete forms live under `/staff/<resource>` (`client/src/pages/staff/`),
+  linked from the footer for staff only. Their API calls send the staff token (see [Authentication](#authentication)).
 - **SQLite with `better-sqlite3`, one model per table.** Practice 1 kept the data in memory
   (`src/data/store.js`, lost on every restart). Now `src/models/<resource>Model.js` is the only code
   that runs SQL on its table; the controllers call the model and never write SQL. Every value goes

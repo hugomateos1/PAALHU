@@ -1,0 +1,144 @@
+E4 - Team decisions and optional customer accounts (1 Dec 2026)
+Source: Claude Code (VS Code extension) session 03ce748b-bdaa-4b56-b94b-b134a30f6d68, exported unedited from the local session file.
+Tool calls are shown as one-line notes [tool]; tool outputs (file contents, command output) are left out.
+
+==============================================================================
+USER (2026-12-01T19:38:27.815Z)
+==============================================================================
+Ok. O avept your table above. Also, the chatbot leave it as it is and for the roles, the staff would be us 3, and i do not know how would it fit to sign ing the customers, as they have no other option than seeing the menu and ordering. Also we can add patch to bookings if the booking hours are changed. Then, we will start with your suggested order, adn i will like you to include everything on the ai report( I mean everything that it is needed) so that we do not have to start it from scratfh when the assignment is finished
+
+--- AI ---
+Before changing anything I'll check the Node version (the `--env-file` flag and `better-sqlite3` depend on it), whether a `.env` already exists, and the README.
+
+[tool: PowerShell - Show Node/npm versions and check env and AI files]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\README.md]
+[tool: PowerShell - Install SQLite driver, bcrypt and JWT libraries]
+--- AI ---
+The install worked, but npm 11 blocked bcrypt's install script, which is the step that sets up its native part. I'll check whether both native libraries actually load before deciding what to do.
+
+[tool: PowerShell - Test that SQLite and bcrypt load and work]
+[tool: PowerShell - List variable names in .env without values]
+[tool: Edit - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\.gitignore]
+[tool: Edit - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\package.json]
+[tool: Write - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\.env.example]
+[tool: PowerShell - Add DB path and random secret to .env, confirm it's ignored]
+--- AI ---
+Setup is done. A quick check that Node reads the `.env` correctly:
+
+[tool: PowerShell - Confirm Node loads the .env variables]
+[tool: Write - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\AI\prompts\p2-01-schema-prompt.md]
+--- AI ---
+Before relying on the README's field rules in that prompt, I'll check them against the actual validators.
+
+[tool: Grep - export const|length [<>]|< \d|> \d|\.test\(]
+[tool: Write - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\AI\ai-report-p2-draft.md]
+--- AI ---
+Last, I'll save the Practice 2 decisions to memory so future sessions keep them.
+
+[tool: Write - C:\Users\hugom\.claude\projects\c--Users-hugom-OneDrive-Escritorio-PROGRA-APPS-WEB-DEFINITIVO-PAALHU\memory\practice2-plan.md]
+[tool: Edit - C:\Users\hugom\.claude\projects\c--Users-hugom-OneDrive-Escritorio-PROGRA-APPS-WEB-DEFINITIVO-PAALHU\memory\MEMORY.md]
+--- AI ---
+Setup (step 1) is finished, and I've started the AI report draft and the Part A database prompt. Nothing is committed yet.
+
+**Setup:**
+- **Libraries:** installed `better-sqlite3`, `bcrypt` and `jsonwebtoken`. npm warned that it skipped bcrypt's install script, so I tested both native libraries and they work.
+- **[.gitignore](.gitignore):** now ignores the database files (`*.db`, `*.db-journal`, `*.db-wal`, `*.db-shm`), added before any database exists.
+- **[package.json](package.json):** `npm start` now uses `--env-file=.env`, as the brief asks. The server **won't start without a `.env`** any more; the README will tell new users to copy `.env.example` to `.env`.
+- **[.env.example](.env.example):** created with fake values. Your real `.env` now also has `DATABASE_FILE` and a random 96-character `JWT_SECRET`. I checked that Node reads it and that git ignores both `.env` and `app.db`.
+
+**AI report:**
+- **[AI/ai-report-p2-draft.md](AI/ai-report-p2-draft.md)** follows the brief's four sections and includes:
+  - an evidence checklist;
+  - the iteration log table for Part A;
+  - the questions to ask about Part B (authentication);
+  - the AI-use table;
+  - a decision log;
+  - running notes for the conclusions.
+
+  It already covers this conversation: the architecture explanation, the gap analysis and your decisions. I'll update it after every step, and at the end we convert it to `AI/ai-report-p2.docx`. `[TEAM]` marks the parts only you can write, such as who did what. `[EVIDENCE]` marks screenshots still to collect.
+- **[AI/prompts/p2-01-schema-prompt.md](AI/prompts/p2-01-schema-prompt.md)** is a draft of the Part A database prompt. It covers the brief's five criteria and pastes your real resource rules, which I checked against the validators.
+
+**What you need to do now:**
+1. **Screenshot this conversation** for evidence items E1–E4: the architecture explanation, the PATCH and navigation answer, the gap analysis and your decisions. The brief requires evidence for every claim.
+2. **Confirm or change two decisions:**
+   - Customer accounts are optional: booking still works without logging in, and a signed-in customer can see, change the time of, or cancel their own bookings.
+   - `UNIQUE` on table code and customer email, which means a duplicate is answered with a 409 error.
+3. **Review and edit the database prompt, then send it in a new conversation** you can share by link, such as claude.ai, or a fresh Claude Code session. The report must quote that first prompt in full, and the teacher marks down reports where every answer was accepted unchanged. So we'll check what comes back against the SQL lab checklist and log each correction as an iteration.
+
+Once you've sent the prompt and pasted the answer here, or if you want me to run it in a fresh session, I'll check it and fill in the first row of the iteration log.
+
+--- AI ---
+These look like your evidence screenshots: one is your request for the gap analysis (E3), the other is your decisions message (E4). I'll copy them into `AI/evidence/` under clear names, because the scratchpad they're in can be wiped, and then mark them in the report's checklist.
+
+[tool: PowerShell - Copy the two screenshots into AI/evidence]
+[tool: Edit - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\AI\ai-report-p2-draft.md]
+--- AI ---
+I copied both screenshots into `AI/evidence/` and linked them in the report draft's evidence checklist:
+- `E3-gap-analysis-request.png`: your request for the gap analysis
+- `E4-team-decisions.png`: your decisions message
+
+**Still missing:** both screenshots show only your messages. The report has to show what the AI proposed **and** what you kept or changed, so you also need screenshots of my answers:
+- **E1:** the architecture explanation (the first answer)
+- **E2:** the PATCH and navigation answer, especially the part about the set menu price written into the HTML
+- **E3:** the gap analysis, especially the relationships table and "Decisions to make before starting"
+- **E4:** my reply proposing optional customer accounts
+
+Crop each one to the relevant part. You can paste them here and I'll file them the same way.
+
+**Still waiting on you:**
+1. **Customer accounts optional?** Booking still works without logging in, and a signed-in customer can see, change the time of, or cancel their own bookings.
+2. **`UNIQUE` on table code and customer email?** A duplicate would then be answered with a 409 error.
+3. **Review the database prompt in [AI/prompts/p2-01-schema-prompt.md](AI/prompts/p2-01-schema-prompt.md), then send it in a new conversation** you can share by link. Its answer becomes the first row of the Part A iteration log.
+
+==============================================================================
+USER (2026-12-01T19:45:19.940Z)
+==============================================================================
+tell me what have you done for the moment. yes lets do customer account optional with your structure, and uniques also
+
+--- AI ---
+I'll record both decisions as accepted in the report draft and in memory, then summarize everything so far.
+
+[tool: Edit - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\AI\ai-report-p2-draft.md]
+[tool: Edit - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\AI\ai-report-p2-draft.md]
+[tool: Edit - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\AI\ai-report-p2-draft.md]
+[tool: Edit - C:\Users\hugom\.claude\projects\c--Users-hugom-OneDrive-Escritorio-PROGRA-APPS-WEB-DEFINITIVO-PAALHU\memory\practice2-plan.md]
+--- AI ---
+I've recorded both decisions as accepted, with the date and who proposed them, in the report draft and in memory. The database prompt already includes them.
+
+## Done so far (nothing committed yet)
+
+**Step 1, setup: finished**
+
+| What | File | Why |
+|---|---|---|
+| Installed `better-sqlite3`, `bcrypt`, `jsonwebtoken` and tested that both native libraries load | [package.json](package.json) | The brief requires them for Parts A and B |
+| `npm start` now uses `node --env-file=.env` | [package.json](package.json) | The brief asks for this exact flag. The server no longer starts without a `.env`. |
+| Ignore `*.db`, `*.db-journal`, `*.db-wal`, `*.db-shm` | [.gitignore](.gitignore) | The database must never be committed, and this had to be in place before the file exists |
+| Variable names with fake values | [.env.example](.env.example) | Committed, so others know what to put in their `.env` |
+| Added `DATABASE_FILE` and a random 96-character `JWT_SECRET` to your local `.env` | `.env` (ignored by git) | The real secret lives only on your machine |
+
+**Part A preparation: draft ready for your review**
+- [AI/prompts/p2-01-schema-prompt.md](AI/prompts/p2-01-schema-prompt.md): the database prompt. It covers context and role, your real field rules (checked against the validators), the relationships and ON DELETE choices, the constraints, what not to do, and the output format.
+
+**Part D (AI report): started and kept up to date**
+- [AI/ai-report-p2-draft.md](AI/ai-report-p2-draft.md) has:
+  - the brief's 4 sections, partly written;
+  - the evidence checklist;
+  - the iteration log table;
+  - the AI-use table, with 2 rows already filled;
+  - the decision log, with 6 decisions;
+  - running notes for the conclusions.
+- `AI/evidence/` holds your two screenshots (E3 and E4).
+
+**Decisions recorded:** the relationships and ON DELETE table, the chatbot left as it is, staff = the 3 of you, PATCH for changing a booking's time, optional customer accounts, and `UNIQUE` on table code and customer email.
+
+**Memory:** the Practice 2 plan and decisions are saved, so a new session keeps them.
+
+## Next
+
+1. **Screenshots of my answers** (E1–E4, cropped). Paste them here and I'll file them.
+2. **Review the database prompt** and change anything you want. The report should say who wrote or edited it.
+3. **Send it in a new conversation that can be shared by link.** Then paste the answer here. I'll check it against the SQL lab checklist and log what's wrong as iteration 1, and we'll start writing `migrations/`, `seed.sql`, `src/db/` and `src/models/`.
+
+I can also commit the setup now as "Practice 2 setup: dependencies, .env.example, ignore database files". Your call.
+

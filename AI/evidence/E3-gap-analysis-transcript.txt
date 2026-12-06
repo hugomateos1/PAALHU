@@ -1,0 +1,139 @@
+E3 - Gap analysis against the Practice 2 brief (26 Nov 2026)
+Source: Claude Code (VS Code extension) session 03ce748b-bdaa-4b56-b94b-b134a30f6d68, exported unedited from the local session file.
+Tool calls are shown as one-line notes [tool]; tool outputs (file contents, command output) are left out.
+
+==============================================================================
+USER (2026-11-26T15:32:48.933Z)
+==============================================================================
+We have to do this next. First, I want to know where we are,what we need, what are we going to do , for what, and what will improve
+
+--- AI ---
+I'll check a few things in the repo that the brief depends on: dependencies, .gitignore, and the fixed `<select>` lists.
+
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\package.json]
+[tool: Read - c:\Users\hugom\OneDrive\Escritorio\PROGRA APPS WEB DEFINITIVO\PAALHU\.gitignore]
+[tool: Grep - <select[^>]*name="(\w+)"]
+--- AI ---
+Below, Practice 1 is what you delivered and Practice 2 is the brief in the PDF.
+
+## 1. Where you are
+
+| Brief asks for | Status in the repo |
+|---|---|
+| Several resources, each with its own router, controller and validator | ✅ 8 resources |
+| Filtered endpoint + `/stats` | ✅ dishes |
+| `public/js/api.js` as the only `fetch` | ✅ |
+| Postman collection | ✅ `postman/paalhu.postman_collection.json` |
+| `AI/ai-report.docx` | ✅ (must stay unchanged) |
+| SQLite database, migrations, seed, models | ❌ data is in memory (`store.js`); `src/models/` only has a `.gitkeep` |
+| `better-sqlite3`, `bcrypt`, `jsonwebtoken` | ❌ only `express` is installed |
+| `db:migrate` / `db:reset` scripts | ❌ only `start` exists |
+| `.env.example`; `*.db` and `*.db-journal` in .gitignore | ❌ `.env` is already ignored, the rest is missing |
+| Users, login, protected routes | ❌ anyone can DELETE anything |
+| React app in `client/` | ❌ |
+| `<select>` lists filled from the API | ❌ 9 lists are written in the HTML (categories, spice levels, statuses, types, service) |
+| Staff pages for **every** resource | ⚠️ there are pages for dishes, drinks, set menus, reservations and orders, but **none for customers, tables or reviews** |
+| Foreign keys "for every relationship" | ⚠️ **your data has no relationships yet**. A reservation stores a name and phone instead of pointing to a customer or a table, and an order stores a total with no dishes. |
+
+The last row matters most. The brief expects foreign keys, and today there is nothing to link. Designing the relationships is the first real decision.
+
+## 2. What you're going to do, what it's for, and what improves
+
+### Part A: real database (SQLite)
+
+**What:** replace `store.js` with an SQLite file. The request path becomes **routes → controllers → models → database**.
+
+```
+before:  controller → store.getAll('dishes')      → JS array in memory
+after:   controller → dishesModel.findAll(filters) → SELECT … WHERE … LIKE ? → app.db file
+```
+
+New pieces:
+- **`migrations/001_init.sql`**, `002_users.sql`: numbered scripts that create the tables, so anyone can rebuild the same database from zero.
+- **`seed.sql`**: demo dishes, reservations, etc., plus 2 demo users.
+- **`src/db/connection.js`**: opens `app.db` once and turns on foreign keys.
+- **`src/db/migrate.js`**: runs the migrations that haven't run yet. This is what `npm run db:migrate` and `db:reset` call.
+- **`src/models/*Model.js`**: the **only** code that writes SQL. Every value goes through a `?` placeholder. Pasting input into the SQL string fails Part A, because it allows SQL injection.
+- The dish filters and `/stats` move **into SQL** (`WHERE`, `LIKE ?`, `GROUP BY`, `COUNT`, `AVG`) instead of `.filter()` in JavaScript.
+
+**Proposed relationships (my recommendation):**
+
+| Table | Foreign key | ON DELETE | Why |
+|---|---|---|---|
+| `dishes` | `category_id → categories` | RESTRICT | You can't delete a category that still has dishes. It also gives the category `<select>` an API source. |
+| `reservations` | `table_id → tables` (nullable) | SET NULL | Removing a table shouldn't erase the booking. |
+| `reservations` / `orders` | `user_id → users` (who made it) | SET NULL | Supports "a customer sees their own bookings" and keeps history if the account is deleted. |
+| `order_items` (new) | `order_id → orders`, `dish_id → dishes` | CASCADE / RESTRICT | An order really contains dishes. Deleting an order deletes its lines, but a dish that has been ordered can't be deleted. |
+| `reviews` | `user_id → users` | CASCADE | Each review has an owner, which supports the "only the owner edits" rule. |
+
+Each closed list in the validators becomes a `CHECK (status IN (...))` constraint. Each "required" becomes `NOT NULL`, and an email becomes `UNIQUE`.
+
+**What improves:** data **survives restarts**. The database itself rejects bad data, as a second barrier after the validators. Relationships become real: deleting a table can't leave orphaned bookings. Filters scale, because the database does the filtering instead of loading everything into memory.
+
+### Part B: authentication
+
+**What:**
+- `POST /api/auth/signup` and `POST /api/auth/login`. Passwords are stored as **bcrypt hashes**, never as plain text.
+- `src/middleware/auth.js` sits **between the router and the controller**:
+  ```
+  router.delete('/:id', requireAuth, requireRole('staff'), controller.deleteDish)
+            no/invalid token → 401        logged in but a customer → 403
+  ```
+- The secret (`JWT_SECRET`) lives in `.env`, never in the code. The owner of an item comes from the token, **never from the request body**.
+
+**Proposed rules (my recommendation for a restaurant):**
+
+| Who | Can do |
+|---|---|
+| Anyone (no login) | See the menu, drinks, set menu and published reviews; make a booking |
+| Logged-in customer | The above, plus see and cancel **their own** bookings, and write and edit **their own** reviews (otherwise 403) |
+| Staff | Full create, edit and delete on everything |
+
+This covers both kinds of rule the brief mentions: who is logged in, and who owns the item.
+
+**Approach:** I'd use a **JWT in the `Authorization` header**. It's simple with React and Postman, needs no session store, and is easy to justify in the README. A cookie session is the alternative. The brief asks you to compare both with the AI and explain your choice.
+
+**What improves:** this fixes the biggest hole today, that anyone can delete your menu. It also lets customers manage their own bookings.
+
+### Part C: React front end
+
+**What:** a Vite app in `client/` that rebuilds every page as components.
+- Repeated pieces become components: `<Header>`, `<Nav>`, `<ResourceForm>`, `<ResourceTable>`.
+- `crud.js`, `forms.js` and `menu.js` disappear. Lists are drawn by React from **state** (`useState`), data loads in `useEffect`, and `AuthContext` (`useContext`) shares the logged-in user.
+- `client/src/api.js` is the only `fetch`. It now also attaches the token.
+- **Every `<select>` comes from the API**, for example through `GET /api/categories` and an options endpoint for the statuses.
+- New pages: login, sign-up, and staff pages for customers, tables and reviews, which are missing today.
+- Buttons are hidden or disabled when the user may not use them.
+- At least one **"new" hook** for Part D. A custom `useFetch` would remove the repeated loading, error and empty code from every page. `useReducer` would suit the create/edit form.
+- When React does everything, **`public/` and `express.static` are removed**, so Express becomes a pure API.
+
+During development there will be two servers: Vite on port 5173 for the pages, and Express on port 3000 for the API. Vite forwards `/api` to Express.
+
+**What improves:** one consistent app instead of 11 HTML files. The set menu price stops being written in the HTML. There's less duplicated code, and there's a visible logged-in state.
+
+### Part D: AI report (`AI/ai-report-p2.docx`, 5–6 pages)
+
+The brief **grades the process**: the first database prompt quoted in full, and a log of each iteration (what came back, what was wrong, how you found it, what you changed). You need to **record as you go**:
+
+- save the prompts, and screenshots or shared links of the conversations;
+- note each correction.
+
+Writing it afterwards from memory won't pass. A report where every answer was accepted unchanged scores low, and you must be able to explain every line.
+
+## 3. Decisions to make before starting
+
+1. **Relationships:** accept the table above, or simplify it? For example, skip `order_items`.
+2. **Roles:** customer + staff, or only staff accounts? The brief's minimum is "logged in can edit", but owner rules score better and fit your data.
+3. **The chatbot:** it uses a separate booking register (the skill's `bookings-core.mjs`) and is disabled. My suggestion is to **leave it out of Practice 2** and mention it in the README, rather than migrating it too.
+4. **PATCH for statuses:** this fits naturally now. It could be added while writing the models.
+
+## 4. Suggested order
+
+1. **Setup:** add the dependencies, `.env.example`, the .gitignore lines and the npm scripts.
+2. **Part A:** write the schema prompt yourselves and **log it**, run the migrations and seed, write the models, and switch the controllers from `store` to the models one by one. Test each resource in Postman. Delete `store.js` at the end.
+3. **Part B:** users migration, auth routes, middleware, protect the routes, add the auth requests to Postman.
+4. **Part C:** Vite app, `api.js` + `AuthContext`, then pages one by one until every old page has its React version, then remove `public/`.
+5. **Part D:** write it up from the log you kept along the way.
+
+Since Part A must be "designed with an AI assistant" with your own prompt logged, you should **write that first schema prompt yourselves**. I can help you check it against the brief's prompt checklist before you send it. Then tell me which decisions in section 3 you want, and I'll start with the setup step.
+

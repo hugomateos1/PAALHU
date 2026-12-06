@@ -17,14 +17,16 @@ The brief asks for evidence for every claim: cropped screenshots or links to sha
 
 | # | Date | What | Tool | Evidence saved? |
 |---|---|---|---|---|
-| E1 | 2026-11-19 | AI explains the Practice 1 architecture and the request flow (route → controller → validator → store) | Claude Code (VS Code) | [EVIDENCE] |
-| E2 | 2026-11-19 | AI recommends PATCH for status changes and explains page navigation; finds the set menu price written in the HTML | Claude Code (VS Code) | [EVIDENCE] |
-| E3 | 2026-12-01 | AI compares the repo with the Practice 2 brief (gap analysis) and proposes the relationships | Claude Code (VS Code) | request: `AI/evidence/E3-gap-analysis-request.png` · AI answer: [EVIDENCE] |
-| E4 | 2026-12-01 | Team decisions: relationships accepted, chatbot left out, staff = the 3 of us, PATCH for booking time changes | Claude Code (VS Code) | `AI/evidence/E4-team-decisions.png` · AI reply (optional customer accounts): [EVIDENCE] |
+| E1 | 2026-11-19 | AI explains the Practice 1 architecture and the request flow (route → controller → validator → store) | Claude Code (VS Code) | transcript: `AI/evidence/E1-architecture-transcript.txt` (Hugo's prompt and the full answer, exported by Hugo, unedited, from his Claude Code session file) |
+| E2 | 2026-11-19 | Hugo checks his understanding of a price update (the answer corrects it: PUT, not PATCH); PATCH for status changes; page navigation; the set menu price written in the HTML | Claude Code (VS Code) | transcript: `AI/evidence/E2-patch-navigation-transcript.txt` (both prompts and answers, exported by Hugo, unedited) |
+| E3 | 2026-11-26 | Hugo asks for a comparison of the repo with the Practice 2 brief (gap analysis); the answer proposes the relationships | Claude Code (VS Code) | request: `AI/evidence/E3-gap-analysis-request.png` · full exchange: `AI/evidence/E3-gap-analysis-transcript.txt` |
+| E4 | 2026-12-01 | Hugo's decisions: relationships accepted, chatbot left out, staff = the 3 of us, PATCH for booking time changes; then he accepts optional customer accounts and UNIQUE | Claude Code (VS Code) | `AI/evidence/E4-team-decisions.png` · full exchange: `AI/evidence/E4-team-decisions-transcript.txt` |
 | E5 | 2026-12-03 [TEAM: check date] | Part A prompt 1 sent (full text) and the AI's answer: files written and tested, list of assumptions | Claude Code | transcript: `AI/evidence/E5-part-a-prompt1-transcript.txt` · share link: [EVIDENCE] (not a claude.ai conversation, so no link: decide if the transcript is enough) |
 | E6 | 2026-12-06 | Part A check: `db:reset` fails on the seed, invented dishes found, controllers switched to the models, 104 API checks + Postman 19/19 | Claude Code (VS Code) | [EVIDENCE] screenshots of: the CHECK failure, the seed-vs-menu comparison, the final test results |
-| E7 | 2026-12-06 | Part B prompt 2 sent (full text) to a fresh agent with no context from our planning chat. Its answer: the 4 exploration questions, the code, a status table and 12 assumptions. Then iteration 2 in the same conversation (3 fixes) and its answer. | Claude Code (fresh agent) | transcript: `AI/evidence/E7-part-b-prompt2-transcript.txt` (both rounds, unedited) |
+| E7 | 2026-12-06 | Part B prompt 2 sent (full text) to a fresh agent with no context from our planning chat. Its answer: the 4 exploration questions, the code, a status table and 12 assumptions. Then iteration 2 in the same conversation (3 fixes) and its answer. | Claude Code (fresh agent) | transcript: `AI/evidence/E7-part-b-prompt2-transcript.txt`. **Note:** the full, unedited version (1,129 lines, both rounds) is in commit `80ef335`; commit `5cd54c0` shortened it (and E5) to a ~16-line summary. [TEAM] decide which version is the evidence: the brief wants the real exchange, so restoring the full file (`git show 80ef335:AI/evidence/E7-part-b-prompt2-transcript.txt`) is safer |
 | E8 | 2026-12-06 | Part B check in our repo: the code copied from the agent's scratch copy, Postman collection extended, 38/38 requests and 69/69 assertions twice in a row, no 500 in the log | Claude Code (VS Code) + Postman CLI | [EVIDENCE] screenshot of the Postman CLI summary table |
+| E9 | 2026-12-06 [TEAM: Pablo, check date] | Part C: the conversation in which the React app was built (prompt(s), what came back, what was fixed), 48/48 browser checks | Claude Code [TEAM: Pablo, confirm] | **[EVIDENCE] missing.** `AI/evidence/ia1.txt` is a summary of Pablo's **Practice 1** session (Postman, menu filters, mobile view), not of Part C. Pablo: export or summarise the Part C conversation, like E5/E7 |
+| E10 | 2026-12-06 | Part C check by Hugo with Claude Code in our repo: fresh `npm install` → `db:reset` → `build` → `start`; Postman CLI 38/38 requests, 69/69 assertions; client lint (oxlint) clean; `/api/options`, `/api/categories`, a page URL (`/staff/dishes` → `index.html`), unknown `/api` → 404, `/api/tables` without token → 401; read the client code against the old `public/js`; found two stale points in the README; then Hugo clicked through the site by hand as visitor, customer and staff (everything worked) | Claude Code (VS Code) + Postman CLI | `AI/evidence/E10-postman-run.txt` (Postman CLI run, 38/38, 69/69) · screenshots on a fresh `db:reset`: `E10-site-menu-vegetarian-filter.png`, `E10-site-customer-my-bookings.png`, `E10-site-customer-staff-only.png`, `E10-site-staff-dishes.png`, `E10-site-staff-reservations.png` |
 
 How to capture: in Claude Code, screenshot the relevant part of the chat (crop it). For the Part A prompt, use a
 new conversation that can be shared with a link (e.g. claude.ai) so the whole exchange is one piece of evidence.
@@ -43,7 +45,8 @@ orders, reviews), a filtered endpoint and `/stats` on dishes, and HTML pages for
   against the brief, implementation of the steps, review.
 - [TEAM] any other tool (ChatGPT, Copilot, claude.ai…) and what for.
 
-**How the team split the work.** [TEAM] who led which part (A, B, C, D), and who reviewed the AI output for each.
+**How the team split the work.** Part C: Hugo is responsible (checked, documented and defends it); Pablo
+wrote the code with Claude Code. [TEAM] who led Parts A, B and D, and who reviewed the AI output for each.
 
 ---
 
@@ -134,7 +137,7 @@ say whether it agreed with the choice we had already written into the prompt:
 | Question | What the AI answered | Our choice |
 |---|---|---|
 | JWT in the `Authorization` header or a session cookie? | Header. It works the same in a browser and Postman and needs no session store. There is no CSRF, because the browser never attaches it on its own. A cookie session would need `express-session`, a store, CSRF protection and CORS credentials. The cost: a JWT cannot be revoked before it expires. Short tokens (8 h) and loading the user on every request limit that. Agreed with our choice. | JWT in the header, 8 h (kept) |
-| Where does React keep the token? | Memory: safest against XSS, but lost on every reload. `localStorage`: survives reloads, but any XSS (a bad npm package, raw HTML) can read it. An `HttpOnly` cookie: safe from JavaScript, but brings back CSRF. For a student project, `localStorage` with an 8 h token is acceptable if we never render raw HTML. | **Open: decide in Part C** [TEAM] |
+| Where does React keep the token? | Memory: safest against XSS, but lost on every reload. `localStorage`: survives reloads, but any XSS (a bad npm package, raw HTML) can read it. An `HttpOnly` cookie: safe from JavaScript, but brings back CSRF. For a student project, `localStorage` with an 8 h token is acceptable if we never render raw HTML. | **Decided in Part C (Hugo):** `localStorage` (key `paalhu.token`), 8 h, keeping the AI's condition: no `dangerouslySetInnerHTML` anywhere (checked: 0 occurrences in `client/src`). A 401 on a request that carried a token clears it and logs the user out everywhere (`api.js`) |
 | bcrypt cost factor? | The cost is log2 of the rounds: each +1 doubles the time to hash and to guess. 10 ≈ 50–100 ms on a laptop, the library default, reasonable for a small site. 12 is the usual advice for new systems if the server can take ~250 ms per login. Old hashes keep working if the cost is raised later. | 10 (kept; also matches the seed hashes) |
 | 401 or 403? | 401 = "I don't know who you are" (no, broken or expired token, deleted account, wrong password at login). 403 = "I know who you are and you may not do this" (customer on a staff route, someone else's booking). That is why `requireAuth` runs before `requireRole`. | As proposed |
 
@@ -193,12 +196,58 @@ brief's sign-up requirement without forcing customers to create an account, and 
 | customer | + see / change (PATCH) / cancel / delete their own bookings, only while `confirmed` (else 409) |
 | staff | everything; tables, customers and orders are staff only, also for reading; no token → 401, customer on a staff route → 403 |
 
-### 3.3 New hooks (Part C)
+### 3.3 React front end and new hooks (Part C)
 
-[To do] Explore with the AI hooks beyond `useState`/`useEffect`/`useContext`. Candidates already identified:
-- custom `useFetch` — would remove the repeated loading / error / empty code from every page;
-- `useReducer` — for the create/edit form (fields + field errors + editing id).
-Implement at least one and explain what it improved (before/after lines of code, fewer bugs…).
+**Who.** Hugo is responsible for Part C: checking it, documenting it in this report and in the README,
+and being able to defend every file. Pablo wrote the code with Claude Code (commit `abe2b4d`, 6 Dec).
+Hugo checked it in his own copy of the repo with Claude Code on 6 Dec (E10).
+
+**What was built.** A React app (Vite) in `client/`, with React Router. It replaces the 11 HTML pages and 13
+scripts of `public/`, which were deleted:
+- public pages: home (with published reviews), menu (filters run on the server, `/stats`), set menu (price
+  from the API, also on the nav button), spice guide, booking;
+- account pages: login, sign-up, my bookings (change, cancel, delete);
+- staff: a home page and one page for each of the 8 resources. Tables, customers and reviews had no staff
+  page before. On the reservations page a table is assigned with `PATCH { tableId }`;
+- `api.js` is the only `fetch()` in the app: it sends the token, checks `response.ok` and always returns
+  `{ ok, status, data, errors }`;
+- `AuthContext` (`useContext`) holds the user, and `RequireAuth` decides what the browser *shows*.
+  The API still checks the token on every request;
+- one server change, `GET /api/options`, which gives the fixed lists (statuses, types, services) taken from
+  the validators. With `/api/categories`, every `<select>` now comes from the API and no list is copied
+  into the front end.
+
+**New hooks, beyond `useState` / `useEffect` / `useContext`** (all three in `client/src/hooks/`):
+
+| Hook | What it replaced (Practice 1, `public/js`) | What it improved |
+|---|---|---|
+| `useReducer` inside the custom `useForm` | Each form had several pieces of state that always change together: values, the error under each field, "saving", the message, which item is being edited. `crud.js` and `forms.js` (243 lines) changed them by hand in the DOM, in the right order every time. | Each moment is one named action (`change`, `start`, `fail`, `succeed`, `edit`, `reset`) and the rules live in one function (`formReducer`). Typing in a field clears only that field's error. Used by every form: booking, login, sign-up, my bookings and the 8 staff pages through `ResourceManager`. |
+| Custom `useFetch(path)` → `{ data, loading, errors, reload }` | Every page repeated its own loading / error / empty code. `menu.js` needed a request counter (`lastRequest`) so that a slow old answer could not overwrite a newer one. | One place for loading, error and empty. The old-answer rule is now the effect's clean-up (`ignore = true`), and the counter is gone. Used in 7 files (pages, `ResourceManager`, `SetMenuContext`, `useLists`). `path = null` means "ask nothing" (for example, drinks while only dishes are shown). |
+| Custom `useDebouncedValue(value, 300)` | `menu.js` kept a `setTimeout` / `clearTimeout` by hand inside an event listener. | The menu search waits until typing stops for 300 ms: typing "korma" sends one request instead of five. It is 12 lines and works with any value. |
+
+**Honest before/after on size.** The React app is **not shorter**: about 1,750 lines of JS/JSX against 613 lines of JS
+plus 832 lines of HTML in `public/`. `Menu.jsx` is about as long as `menu.js` (152 vs 144 lines), and
+`ResourceManager` + `useForm` + `DataTable` + `Field` (320) are longer than `crud.js` + `forms.js` (243). What improved is:
+- the logic is not repeated: the header and nav are written once (`Page.jsx`), not in 11 HTML files;
+- there is more functionality for the same kind of code: login, sign-up, my bookings and 3 new staff pages;
+- no hand-written DOM code: no `createElement` or `replaceChildren`. React escapes everything it renders.
+
+Hugo's choice: the report does not claim "fewer lines", because the numbers above show the opposite. The claim is
+better structure (one place for each piece of logic) and more features for the same kind of code.
+
+**Iteration log, Part C** (continues the numbering of 3.2):
+
+| # | Prompt sent | What came back | What was wrong / missing, and how we found it | What we told the AI next / changed by hand |
+|---|---|---|---|---|
+| 6 (2026-12-06, E9) | [TEAM: Pablo] the prompt(s) used to build the React app. **The evidence is missing:** `ia1.txt` covers Practice 1 | The React app in `client/`, `/api/options`, `public/` removed; 48/48 scripted browser checks, Postman 38/38 (from the plan) | [TEAM: Pablo] what was wrong in the first answer and how it was found | [TEAM: Pablo] |
+| 7 (2026-12-06, E10) | Hugo in Claude Code: "pull and see what my teammates have done", then "check Part C and fill in the report" | **Run from scratch in Hugo's copy:** `npm install` (also installs `client/`), `db:reset`, `build`, `start`. Postman CLI: 38/38 requests, 69/69 assertions. `oxlint`: exit 0, no warnings. By hand: `/api/options` and `/api/categories` give the lists; `/staff/dishes` gives `index.html`; an unknown `/api` path gives 404; `/api/tables` without a token gives 401. **Code read** against the old `public/js` (line counts above), and the request path traced from `MyBookings.jsx` → `api.js` → `requireAuth` → controller → validator → model. | **(a)** Two README "design decisions" still described Practice 1: "the `<select>` lists copy the validators, with a comment in the HTML" (now they come from `/api/options`) and "staff pages live under `pages/manage*.html`" (deleted). **(b)** The Part C AI evidence is missing (E9). **(c)** The E5/E7 transcripts had been shortened (see the checklist). **Manual click-through by Hugo (6 Dec), everything worked:** as a visitor (menu filters, a booking), as a customer (sign-up, change and cancel in My bookings) and as staff (edit a dish, assign a table). The 48 scripted browser checks are Pablo's. | Hugo fixed the two README points; E9 asked from Pablo; this section written. |
+
+**What we learned (Part C)** (Hugo):
+- The AI's warning from Part B ("`localStorage` is fine only if we never render raw HTML") became a rule we can
+  check: `dangerouslySetInnerHTML` appears 0 times in `client/src`.
+- Docs fall behind code: two README paragraphs described files that no longer existed. A check against the code
+  found them, not reading the README on its own.
+- Keep the evidence as you go: the Part C conversation was not saved with the code, unlike Parts A and B.
 
 ### 3.4 Table of AI use (required by the brief)
 
@@ -208,10 +257,11 @@ Implement at least one and explain what it improved (before/after lines of code,
 | Gap analysis | Compared the repo with the brief and proposed relationships, roles and an order of work | We accepted the relationships, decided to leave the chatbot out, defined staff = 3 members, and added PATCH for booking time changes |
 | Database schema | Wrote the migrations and seed from our prompt (our tables, rules and ON DELETE choices pasted in), so we did not have to translate 8 validators into SQL by hand | We checked every CHECK against the validators and tested each ON DELETE; we rejected the 5 invented menu items and had the seed match the website's menu |
 | Models | Wrote one model per table with `?` placeholders and the snake_case ↔ camelCase mapping; later switched the 8 controllers to them and added 409 | We ran the API checks and the Postman collection on a fresh database; [TEAM] who read and can explain each model and controller |
-| Auth: exploration | Answered the brief's four questions (JWT vs cookie, where React keeps the token, bcrypt cost, 401 vs 403) with reasons and risks, before any code | We had made the choices before (E3/E4); the AI confirmed them. The token storage in React is still open for Part C |
+| Auth: exploration | Answered the brief's four questions (JWT vs cookie, where React keeps the token, bcrypt cost, 401 vs 403) with reasons and risks, before any code | We had made the choices before (E3/E4); the AI confirmed them. The token storage in React was decided in Part C by Hugo (`localStorage`, see 3.2) |
 | Auth: code | Wrote sign-up, login, the auth middleware, the PATCH and the owner rule from prompt 2 (our endpoint × role table pasted in), and tested them in a scratch copy, including token attacks we had not thought of (`alg: none`, forged role) | We read the answer and its 12 assumptions and found 3 problems (public bookings could choose their status, closed bookings could be changed, a filter in JavaScript); the AI fixed them in iteration 4. We copied the code, extended Postman (38 requests) and ran it twice: 69/69 |
-| New hook | | |
-| Review | | |
+| React front end | Built the React app in `client/` (pages, `api.js`, `AuthContext`, staff `ResourceManager`) and `GET /api/options`, replacing `public/` (Pablo's session) | Hugo (responsible for Part C) ran it from scratch, re-ran Postman (38/38, 69/69) and the linter, checked the routes by hand, and read the code against the old `public/js`. [TEAM: Pablo] what he changed or rejected in the AI's first answer |
+| New hook | `useReducer` in `useForm`, custom `useFetch`, custom `useDebouncedValue` | Hugo compared each hook with the code it replaced (`crud.js`/`forms.js`, the `lastRequest` counter and the hand-written timer in `menu.js`). The line counts show the app is not shorter, so we do not claim it is; the gain is no repeated logic and more features (3.3) |
+| Review | Hugo used Claude Code to go through the branch: what each teammate changed, how a request flows through the new layers, what is pending | Hugo checked every point by running the app and the tests himself and clicking through the site as visitor, customer and staff. Findings he acted on: two stale README paragraphs (fixed), the missing Part C evidence (asked from Pablo), the shortened E5/E7 transcripts (a decision for the team) |
 
 ---
 
@@ -243,6 +293,11 @@ gap was in our prompt, which said who may create a booking but not with which st
 would not have tried (`alg: none`, a forged role, a deleted user's token). The endpoint × role table it returned
 became the Postman folders 3 and 4 almost line by line.
 
+**Where AI saved time (Part C).** Hugo had to check a teammate's 63-file change. With Claude Code he got, in
+one session, a summary of each commit, one request traced from the React page to SQLite, the full test set run
+from a fresh install, and the old code each new hook replaced. He then checked those points himself, so he did not
+have to read every file blind. [TEAM: Pablo] add where the AI saved time while building the React app.
+
 **What we would do differently.** [TEAM]
 
 ---
@@ -269,4 +324,9 @@ became the Postman folders 3 and 4 almost line by line.
 | 2026-12-06 | A booking by a non-staff user is always `confirmed`; the owner always comes from the token | Team, after reading the AI's assumption 11 (iteration 4) | otherwise anyone could create "seated" bookings or book in someone else's name |
 | 2026-12-06 | A customer changes or deletes a booking only while it is `confirmed` (else 409); cancelling is final for them | Team (iteration 4) + AI (the "final" consequence) | once the restaurant has seated it or marked a no-show, staff decide |
 | 2026-12-06 | A staff-only field sent by a customer is 400, not 403 | AI (assumption 2), accepted by team | 403 is kept for "this booking is not yours" |
-| open | Where the React app keeps the token (memory or `localStorage`) | AI listed the risks (E7) | [TEAM] decide in Part C |
+| 2026-12-06 | The token is kept in `localStorage` (8 h); no `dangerouslySetInnerHTML` anywhere; a 401 on a request with a token logs the user out | AI listed the risks (E7); decided in Part C (Hugo) | a reload or a new tab stays logged in; React escapes everything else, so an injected script has no way in |
+| 2026-12-06 | React Router for the pages; Express serves the built app from `client/dist`, any other `GET` gets `index.html`, unknown `/api` stays a JSON 404 | Part C (Pablo's code, checked by Hugo) | real URLs that survive reload and back/forward; one server in production; an API path is never answered with a page |
+| 2026-12-06 | `GET /api/options` gives the fixed lists from the validators; every `<select>` comes from it or from `/api/categories` | Part C (Pablo's code, checked by Hugo) | no list is copied into the front end; a form can only offer values the API accepts |
+| 2026-12-06 | New hooks: `useReducer` in `useForm`, custom `useFetch`, custom `useDebouncedValue` | Part C (candidates from the plan; Pablo's code, checked by Hugo) | the brief's "at least one new hook"; see 3.3 |
+| 2026-12-06 | The chat button is dropped with `public/`; the chat endpoints stay in the API | Team | the chat was already off and is out of scope |
+| 2026-12-06 | Hugo is responsible for Part C (check, document, defend); Pablo wrote the code | Team | [TEAM] confirm with Pablo and Álvaro |
