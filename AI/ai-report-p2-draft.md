@@ -21,10 +21,10 @@ The brief asks for evidence for every claim: cropped screenshots or links to sha
 | E2 | 2026-11-19 | Hugo checks his understanding of a price update (the answer corrects it: PUT, not PATCH); PATCH for status changes; page navigation; the set menu price written in the HTML | Claude Code (VS Code) | transcript: `AI/evidence/E2-patch-navigation-transcript.txt` (both prompts and answers, exported by Hugo, unedited) |
 | E3 | 2026-11-26 | Hugo asks for a comparison of the repo with the Practice 2 brief (gap analysis); the answer proposes the relationships | Claude Code (VS Code) | request: `AI/evidence/E3-gap-analysis-request.png` · full exchange: `AI/evidence/E3-gap-analysis-transcript.txt` |
 | E4 | 2026-12-01 | Hugo's decisions: relationships accepted, chatbot left out, staff = the 3 of us, PATCH for booking time changes; then he accepts optional customer accounts and UNIQUE | Claude Code (VS Code) | `AI/evidence/E4-team-decisions.png` · full exchange: `AI/evidence/E4-team-decisions-transcript.txt` |
-| E5 | 2026-12-03 [TEAM: check date] | Part A prompt 1 sent (full text) and the AI's answer: files written and tested, list of assumptions | Claude Code | transcript: `AI/evidence/E5-part-a-prompt1-transcript.txt` · share link: [EVIDENCE] (not a claude.ai conversation, so no link: decide if the transcript is enough) |
-| E6 | 2026-12-06 | Part A check: `db:reset` fails on the seed, invented dishes found, controllers switched to the models, 104 API checks + Postman 19/19 | Claude Code (VS Code) | [EVIDENCE] screenshots of: the CHECK failure, the seed-vs-menu comparison, the final test results |
-| E7 | 2026-12-06 | Part B prompt 2 sent (full text) to a fresh agent with no context from our planning chat. Its answer: the 4 exploration questions, the code, a status table and 12 assumptions. Then iteration 2 in the same conversation (3 fixes) and its answer. | Claude Code (fresh agent) | transcript: `AI/evidence/E7-part-b-prompt2-transcript.txt`. **Note:** the full, unedited version (1,129 lines, both rounds) is in commit `80ef335`; commit `5cd54c0` shortened it (and E5) to a ~16-line summary. [TEAM] decide which version is the evidence: the brief wants the real exchange, so restoring the full file (`git show 80ef335:AI/evidence/E7-part-b-prompt2-transcript.txt`) is safer |
-| E8 | 2026-12-06 | Part B check in our repo: the code copied from the agent's scratch copy, Postman collection extended, 38/38 requests and 69/69 assertions twice in a row, no 500 in the log | Claude Code (VS Code) + Postman CLI | [EVIDENCE] screenshot of the Postman CLI summary table |
+| E5 | 2026-12-03 | Part A prompt 1 sent (full text) and the AI's answer: files written and tested, list of assumptions | Claude Code | transcript: `AI/evidence/E5-part-a-prompt1-transcript.txt` · no share link: the prompt was sent in Claude Code (VS Code), not in a claude.ai conversation, so there is no link to share; the transcript is the evidence |
+| E6 | 2026-12-06 | Part A check: `db:reset` fails on the seed, invented dishes found, controllers switched to the models, 104 API checks + Postman 19/19 | Claude Code (VS Code) | `AI/evidence/E6-check-constraint-failed.png` (`db:reset` and the seed row by row, 09:59) · `AI/evidence/E6-seed-vs-menu.png` (the 5 extra rows, searched in the website, 10:00) · `AI/evidence/E6-test-results.png` (104/104, no 500, Postman 19/19, 10:07–10:08). Rendered from Álvaro's Claude Code session log (session `7cdfc890`), output unedited |
+| E7 | 2026-12-06 | Part B prompt 2 sent (full text) to a fresh agent with no context from our planning chat. Its answer: the 4 exploration questions, the code, a status table and 12 assumptions. Then iteration 2 in the same conversation (3 fixes) and its answer. | Claude Code (fresh agent) | transcript: `AI/evidence/E7-part-b-prompt2-transcript.txt`. **Note:** the full, unedited version (1,129 lines, both rounds) is in commit `80ef335`; commit `5cd54c0` shortened it (and E5) to a ~16-line summary. Team decision: the summaries are the evidence for E5 and E7; the full exchanges stay in the git history |
+| E8 | 2026-12-06 | Part B check in our repo: the code copied from the agent's scratch copy, Postman collection extended, 38/38 requests and 69/69 assertions twice in a row, no 500 in the log | Claude Code (VS Code) + Postman CLI | `AI/evidence/E8-postman-cli-summary.png` (summary table) · `AI/evidence/E8-postman-run.txt` (full run). Re-run on 2026-12-06 on a fresh `db:reset`: 38/38 requests, 69/69 assertions, no 500 in the server log |
 | E9 | 2026-12-06 [TEAM: Pablo, check date] | Part C: the conversation in which the React app was built (prompt(s), what came back, what was fixed), 48/48 browser checks | Claude Code [TEAM: Pablo, confirm] | **[EVIDENCE] missing.** `AI/evidence/ia1.txt` is a summary of Pablo's **Practice 1** session (Postman, menu filters, mobile view), not of Part C. Pablo: export or summarise the Part C conversation, like E5/E7 |
 | E10 | 2026-12-06 | Part C check by Hugo with Claude Code in our repo: fresh `npm install` → `db:reset` → `build` → `start`; Postman CLI 38/38 requests, 69/69 assertions; client lint (oxlint) clean; `/api/options`, `/api/categories`, a page URL (`/staff/dishes` → `index.html`), unknown `/api` → 404, `/api/tables` without token → 401; read the client code against the old `public/js`; found two stale points in the README; then Hugo clicked through the site by hand as visitor, customer and staff (everything worked) | Claude Code (VS Code) + Postman CLI | `AI/evidence/E10-postman-run.txt` (Postman CLI run, 38/38, 69/69) · screenshots on a fresh `db:reset`: `E10-site-menu-vegetarian-filter.png`, `E10-site-customer-my-bookings.png`, `E10-site-customer-staff-only.png`, `E10-site-staff-dishes.png`, `E10-site-staff-reservations.png` |
 
@@ -46,7 +46,9 @@ orders, reviews), a filtered endpoint and `/stats` on dishes, and HTML pages for
 - [TEAM] any other tool (ChatGPT, Copilot, claude.ai…) and what for.
 
 **How the team split the work.** Part C: Hugo is responsible (checked, documented and defends it); Pablo
-wrote the code with Claude Code. [TEAM] who led Parts A, B and D, and who reviewed the AI output for each.
+wrote the code with Claude Code. Part A: Hugo led it (wrote the first draft of prompt 1); Pablo reviewed the controller diff.
+Part B: Álvaro led it (reviewed and sent prompt 2); Pablo reviewed the diff and Hugo can explain `auth.js` and the
+reservations controller. Part D: Pablo led it.
 
 ---
 
@@ -112,24 +114,33 @@ the brief's five criteria:
 - what not to do: no invented columns (`created_at`…), no ORM, no MongoDB, no secrets in code;
 - output format: file list in order, one sentence per table and per method, list of assumptions.
 
-[TEAM] who wrote/edited the final version and what you changed from the draft.
+Hugo wrote the first draft. Before sending it, Álvaro asked Claude to complete it: it pasted in the current demo
+data from `store.js`, so the seed had to reproduce it with the same ids and values, and changed 2 demo users to 4.
 
 **Iteration log** (one row per round; the brief asks for these four things each time):
 
 | # | Prompt sent | What came back | What was wrong / missing, and how we found it (reading, db:reset, Postman, SQLite viewer) | What we told the AI next / changed by hand |
 |---|---|---|---|---|
 | 1 (2026-12-03, E5) | Prompt 1 (full text above) | The AI wrote and tested in a scratch copy: 2 migrations, `seed.sql`, connection, `migrate.js` with `db:migrate` / `db:reset`, 11 models (two more than asked: `categoriesModel`, `orderItemsModel`). It listed 9 assumptions. It corrected one of its own comments while testing: SQLite reports a blocked `ON DELETE RESTRICT` as `SQLITE_CONSTRAINT_TRIGGER`, not `..._FOREIGNKEY`. | **(a)** `npm run db:reset` in our folder stopped with `CHECK constraint failed`. Running the seed row by row showed it was `users`: the 4 password hashes were placeholders. The AI had done what the prompt said ("I will give you the hashes; leave a placeholder") and warned us; the missing step was ours. **(b)** Comparing `seed.sql` with `menu.html` (git history), 3 dishes (Lamb seekh kebab, Goan fish curry, Mango kulfi) and 2 drinks (Kingfisher beer, Mineral water) are not on PAALHU's menu. Our prompt asked for "enough rows for the filters and /stats to be meaningful" without saying where they had to come from, so the AI invented menu items (it listed them as assumption 5). **(c)** Checked and correct: every CHECK matches our validators; UNIQUE, RESTRICT, CASCADE and SET NULL behave as decided; every value uses `?`; the JSON shape is the same as Practice 1. | Next round (2) instead of a new prompt to the same chat. |
-| 2 (2026-12-06, E6) | In Claude Code: "what is missing from Part A?", then each step approved by us before it ran (environment → check → controllers → docs) | **Environment:** `better-sqlite3` would not install on Node 26; we moved to Node 24 LTS with nvm-windows, and npm 11.21 still tried to compile a package that ships its binary, so we used `npm install --ignore-scripts`. **Seed:** the AI generated 4 demo passwords and their bcrypt hashes (cost 10) and removed the 5 invented items, as we asked. **Controllers:** the 8 controllers now call the models; filters and `/stats` run in SQL; `GET /api/categories`; 409 for a repeated table code / customer email and for deleting a dish that is in an order; `store.js` deleted. | Checked with the server running: 104 of 104 scripted API checks (CRUD of the 8 resources, 400, 404, filters, stats, 409, cascade); Postman collection 19 of 19 assertions on a fresh `db:reset`; data still there after a restart; no 500 in the log. | We decided: the AI generates the demo passwords; the seed must be exactly the website's menu (team decision, 2026-12-06). README updated. [TEAM] who reviewed the controller diff. |
+| 2 (2026-12-06, E6) | In Claude Code: "what is missing from Part A?", then each step approved by us before it ran (environment → check → controllers → docs) | **Environment:** `better-sqlite3` would not install on Node 26; we moved to Node 24 LTS with nvm-windows, and npm 11.21 still tried to compile a package that ships its binary, so we used `npm install --ignore-scripts`. **Seed:** the AI generated 4 demo passwords and their bcrypt hashes (cost 10) and removed the 5 invented items, as we asked. **Controllers:** the 8 controllers now call the models; filters and `/stats` run in SQL; `GET /api/categories`; 409 for a repeated table code / customer email and for deleting a dish that is in an order; `store.js` deleted. | Checked with the server running: 104 of 104 scripted API checks (CRUD of the 8 resources, 400, 404, filters, stats, 409, cascade); Postman collection 19 of 19 assertions on a fresh `db:reset`; data still there after a restart; no 500 in the log. | We decided: the AI generates the demo passwords; the seed must be exactly the website's menu (team decision, 2026-12-06). README updated. Pablo reviewed the controller diff. |
 
-**What we learned from the feedback.** [TEAM, at the end] Notes: both problems of round 1 came from our
-prompt, not from the AI: a placeholder we asked for and forgot, and "enough rows" without saying the rows had
-to be real. Next time: say where data must come from ("only dishes that are on menu.html") and run the result
-in our own folder before accepting it (the AI's tests ran in a scratch copy, so our missing packages went unnoticed).
+**What we learned from the feedback.**
+- Both problems of round 1 came from our prompt, not from the AI. The placeholder hashes were our own request,
+  and we forgot the step that was ours. "Enough rows for the filters" did not say the rows had to be real, so the
+  AI filled the gap with dishes PAALHU does not serve.
+- A prompt has to say where data comes from. Next time we would write "only dishes that are on `menu.html`"
+  instead of "enough rows".
+- "Tested by the AI" is not "works for us". Its tests ran in a scratch copy, so our missing packages and the failing
+  seed only showed up when we ran `npm run db:reset` in our own folder. We now run every result ourselves before
+  accepting it.
+- The list of assumptions was the most useful part of the answer: the invented menu items were assumption 5.
+  Reading that list carefully would have caught the problem before running anything.
 
 ### 3.2 Authentication (Part B)
 
 **Initial AI recommendation (E3):** JWT in the `Authorization` header (simple with React and Postman, no session
-store). [EVIDENCE]
+store). Evidence: `AI/evidence/E3-gap-analysis-transcript.txt`, line 94 ("I'd use a JWT in the `Authorization`
+header… A cookie session is the alternative").
 
 **Exploration (E7).** Prompt 2 asked the AI to answer the brief's four questions before writing any code, and to
 say whether it agreed with the choice we had already written into the prompt:
@@ -143,7 +154,7 @@ say whether it agreed with the choice we had already written into the prompt:
 
 Honest note for the report: the AI agreed with every choice we had already made (in E3/E4, with an AI earlier in
 the project). This round confirmed the choices and gave the reasons and risks in our words; it did not change a
-decision. [TEAM: decide whether to say so in these words]
+decision.
 
 **Prompt 2 (quoted in full in the final report).** File: `AI/prompts/p2-02-auth-prompt.md`. How it meets the
 brief's five criteria:
@@ -164,7 +175,8 @@ brief's five criteria:
 How it was sent: to a fresh agent in Claude Code, with no context from the conversation where we planned
 Part B. It worked in a scratch copy of the repo with `AI/` and `docs/` removed, so it could not read our
 plan or this draft. A one-paragraph technical note before the prompt said where to work and where Node is;
-it is in the transcript. [TEAM] who reviewed the draft prompt and what you changed.
+it is in the transcript. Claude drafted it from our plan, following the same five-part structure as prompt 1. Álvaro reviewed it and sent
+it without changes.
 
 **Iteration log, Part B** (continues the numbering of 3.1):
 
@@ -172,15 +184,20 @@ it is in the transcript. [TEAM] who reviewed the draft prompt and what you chang
 |---|---|---|---|---|
 | 3 (2026-12-06, E7) | Prompt 2 (full text above) | The four answers, then 4 new files (`middleware/auth.js`, `authValidator`, `authController`, `routes/auth.js`) and changes to 12. The agent tested in its copy: ~55 scripted requests plus token attacks (expired, wrong secret, `alg: none`, deleted user, forged role); Postman 19/19 with a staff token. **Added without being asked, and kept:** algorithm pinned to HS256; one `bcrypt.compare` against a dummy hash for unknown emails, so the timing does not reveal which emails exist; role read from the database, not the token; the 72 limit checked in bytes; a `staffOnly` helper. 12 assumptions listed. | Read the answer and compared the copy with our repo file by file: only the files it named had changed. **(a) A real gap:** `POST /api/reservations` still used the old validator, so anyone without an account had to send a `status`, and could send `seated` or `no-show`. The AI pointed this out itself (assumption 11) but did not fix it, because our prompt did not say what status a public booking gets. **(b)** A customer could still change or cancel a booking already `seated`, `no-show` or `cancelled` (assumption 9). **(c)** The customer's booking list was filtered in JavaScript (`findAll().filter`), against our Part A decision that filters run in SQL (assumption 8). **Accepted as proposed:** a customer sending a staff-only field gets 400, not 403; an unpublished review is a 404 for non-staff; a customer's DELETE really deletes the row. | Iteration 4, in the same conversation. |
 | 4 (2026-12-06, E7) | "Thanks. We reviewed your answer and want three changes": (1) non-staff bookings are always `confirmed` and a `status` in the body is ignored; (2) a customer may PATCH/DELETE only while the booking is `confirmed`, else 409 with our error shape, checks in the order 404 → 403 → 409 → 400; (3) add `findByUserId` to the model and filter in SQL. Full text in E7. | Two files changed (`reservationsModel.js`, `reservationsController.js`), the earlier tests re-run plus the new cases, 4 new assumptions. One of them: once a customer cancels, the booking is final for them and only staff can reopen it. | Read both files: the three changes do what we asked and nothing else changed (compared with the copy again). We accepted the 4 assumptions, including the 409 message written by the AI. | Copied the 18 files into our repo (iteration 5). |
-| 5 (2026-12-06, E8) | In Claude Code: copy the code into our repo and extend the Postman collection | The collection now has 4 folders and 38 requests: login and sign-up, the 9 Practice 1 requests with a staff token, 401/403/200 on protected routes, and the owner rule (create, list, 403, PATCH, 400, cancel, 409, staff reopen, delete). | Ran it with the Postman CLI on a fresh `db:reset`: 38/38 requests, 69/69 assertions. A second run without a reset gave the same result. No 500 in the server log. Known side effect: the staff pages in `public/` now get 401 when they write. Expected; Part C replaces them. | README: Authentication section, Postman section, design decisions. [TEAM] who read and can explain `auth.js` and the reservations controller. |
+| 5 (2026-12-06, E8) | In Claude Code: copy the code into our repo and extend the Postman collection | The collection now has 4 folders and 38 requests: login and sign-up, the 9 Practice 1 requests with a staff token, 401/403/200 on protected routes, and the owner rule (create, list, 403, PATCH, 400, cancel, 409, staff reopen, delete). | Ran it with the Postman CLI on a fresh `db:reset`: 38/38 requests, 69/69 assertions. A second run without a reset gave the same result. No 500 in the server log. Known side effect: the staff pages in `public/` now get 401 when they write. Expected; Part C replaces them. | README: Authentication section, Postman section, design decisions. Pablo reviewed the diff; Hugo read and can explain `auth.js` and the reservations controller. |
 
-**What we learned.** [TEAM, at the end] Notes:
+**What we learned.**
 - Asking for "a list of any assumption you had to make" paid off again. The three problems of iteration 3 were
-  all in that list: the AI saw them, but left the decision to us.
+  all in that list: the AI saw them, but left the decision to us. We read the assumptions first now.
 - The gap (a) was ours again. We wrote down who may *create* a booking, but not *with which status*, and the AI
   kept the old behaviour instead of inventing a rule. That is the opposite of Part A, where it invented menu items
-  to fill a gap.
-- Next time: for every field a client sends, say who may set it.
+  to fill a gap. Next time: for every field a client sends, we say who may set it.
+- Pasting real input works. The endpoint × role table in the prompt came back as a status table, and that table
+  became Postman folders 3 and 4 almost line by line.
+- A fresh agent with no access to our plan was a fair test of the prompt: everything it got right came from the
+  prompt, and everything it missed showed us what the prompt left out.
+- The AI added security details we had not asked for (HS256 pinned, the dummy bcrypt compare, the role read from
+  the database). We kept them only after we could explain why each one matters.
 
 **Roles (E4).** Staff accounts = the three of us (seeded). Customers only view the menu and book/order, and we
 did not see how a customer account fits. The AI proposed making customer accounts **optional**:
@@ -256,7 +273,7 @@ better structure (one place for each piece of logic) and more features for the s
 | Understanding our own code | Explained the architecture and the request flow of Practice 1, to start Practice 2 with a shared picture | We checked the explanation against the code; corrected our own idea that a price change uses PATCH (it is PUT) |
 | Gap analysis | Compared the repo with the brief and proposed relationships, roles and an order of work | We accepted the relationships, decided to leave the chatbot out, defined staff = 3 members, and added PATCH for booking time changes |
 | Database schema | Wrote the migrations and seed from our prompt (our tables, rules and ON DELETE choices pasted in), so we did not have to translate 8 validators into SQL by hand | We checked every CHECK against the validators and tested each ON DELETE; we rejected the 5 invented menu items and had the seed match the website's menu |
-| Models | Wrote one model per table with `?` placeholders and the snake_case ↔ camelCase mapping; later switched the 8 controllers to them and added 409 | We ran the API checks and the Postman collection on a fresh database; [TEAM] who read and can explain each model and controller |
+| Models | Wrote one model per table with `?` placeholders and the snake_case ↔ camelCase mapping; later switched the 8 controllers to them and added 409 | We ran the API checks and the Postman collection on a fresh database; Pablo reviewed the controller diff |
 | Auth: exploration | Answered the brief's four questions (JWT vs cookie, where React keeps the token, bcrypt cost, 401 vs 403) with reasons and risks, before any code | We had made the choices before (E3/E4); the AI confirmed them. The token storage in React was decided in Part C by Hugo (`localStorage`, see 3.2) |
 | Auth: code | Wrote sign-up, login, the auth middleware, the PATCH and the owner rule from prompt 2 (our endpoint × role table pasted in), and tested them in a scratch copy, including token attacks we had not thought of (`alg: none`, forged role) | We read the answer and its 12 assumptions and found 3 problems (public bookings could choose their status, closed bookings could be changed, a filter in JavaScript); the AI fixed them in iteration 4. We copied the code, extended Postman (38 requests) and ran it twice: 69/69 |
 | React front end | Built the React app in `client/` (pages, `api.js`, `AuthContext`, staff `ResourceManager`) and `GET /api/options`, replacing `public/` (Pablo's session) | Hugo (responsible for Part C) ran it from scratch, re-ran Postman (38/38, 69/69) and the linter, checked the routes by hand, and read the code against the old `public/js`. [TEAM: Pablo] what he changed or rejected in the AI's first answer |
@@ -276,18 +293,12 @@ Running notes (turn them into prose at the end):
 
 **Where it cost time.** [TEAM]
 
-**One error the AI introduced that we caught.** Candidate from Part A: the seed added 3 dishes and 2 drinks that
-PAALHU does not serve (Lamb seekh kebab, Goan fish curry, Mango kulfi, Kingfisher beer, Mineral water). We found it by
-comparing `seed.sql` with the menu page and removed them. Honest framing: our prompt asked for extra rows, and the AI
+**One error the AI introduced that we caught.** In Part A the seed added 3 dishes and 2 drinks that PAALHU does
+not serve (Lamb seekh kebab, Goan fish curry, Mango kulfi, Kingfisher beer, Mineral water). We found it by comparing
+`seed.sql` with the menu page: none of the five is on the website's menu (E6, `E6-seed-vs-menu.png`). We removed
+them, and the seed now holds exactly the website's menu. Honest framing: our prompt asked for extra rows, and the AI
 did list them as an assumption; the error was filling a gap with invented content for a real restaurant instead of
-asking. [TEAM: keep this one or wait for a better one in Part B/C]
-
-Second candidate, from Part B: after Part B, a booking made without an account could still be created as
-`seated` or `no-show`. Anyone could fill the restaurant's day with fake "seated" bookings. We found it by
-reading the AI's assumptions and then tested the fix in Postman (a booking with `status: "seated"` is stored as
-`confirmed`). Honest framing: the AI did not introduce it. It kept the Practice 1 behaviour and warned us. The
-gap was in our prompt, which said who may create a booking but not with which status. It is a better example of
-"reading the AI's assumptions catches real bugs" than of "the AI made an error".
+asking.
 
 **Where AI saved time (Part B).** One prompt gave working auth with tests, including attacks on the token we
 would not have tried (`alg: none`, a forged role, a deleted user's token). The endpoint × role table it returned

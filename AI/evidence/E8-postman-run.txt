@@ -1,0 +1,254 @@
+No authorization data found. Please use the `postman login` command.
+Refer:https://learning.postman.com/docs/postman-cli/postman-cli-options/#postman-login
+
+Running your collection...
+postman
+
+PAALHU API
+
+Folder 1. Log in and sign up
+Sub-folder Log in as staff
+
+  POST http://localhost:3000/api/auth/login [200 OK, 456 B, 328 ms]
+  Pass  Status is 200 OK
+  Pass  Answers a token and the user, without the password hash
+
+Sub-folder Log in as customer
+
+  POST http://localhost:3000/api/auth/login [200 OK, 477 B, 70 ms]
+  Pass  Status is 200 OK
+  Pass  The demo customer has the customer role
+
+Sub-folder Wrong password (401)
+
+  POST http://localhost:3000/api/auth/login [401 Unauthorized, 258 B, 68 ms]
+  Pass  Status is 401 Unauthorized
+  Pass  JSON error message
+
+Sub-folder Unknown email (same 401)
+
+  POST http://localhost:3000/api/auth/login [401 Unauthorized, 258 B, 68 ms]
+  Pass  Status is 401 Unauthorized
+  Pass  Same message as a wrong password (does not reveal which emails exist)
+
+Sub-folder Sign up (always a customer)
+
+  POST http://localhost:3000/api/auth/signup [201 Created, 498 B, 88 ms]
+  Pass  Status is 201 Created
+  Pass  role: staff in the body is ignored
+  Pass  Answers a token, never the hash
+
+Sub-folder Sign up with a taken email (409)
+
+  POST http://localhost:3000/api/auth/signup [409 Conflict, 303 B, 4 ms]
+  Pass  Status is 409 Conflict
+  Pass  Error is on the field email
+
+Sub-folder Invalid sign-up (400)
+
+  POST http://localhost:3000/api/auth/signup [400 Bad Request, 517 B, 5 ms]
+  Pass  Status is 400 Bad Request
+  Pass  One error per wrong field
+
+Sub-folder Who am I (customer)
+
+  GET http://localhost:3000/api/auth/me [200 OK, 292 B, 9 ms]
+  Pass  Status is 200 OK
+  Pass  It is the demo customer
+
+Folder 2. Drinks CRUD, filter and stats (staff)
+Sub-folder 1. Create a drink
+
+  POST http://localhost:3000/api/drinks [201 Created, 313 B, 21 ms]
+  Pass  Status is 201 Created
+  Pass  Location header points to the new drink
+  Pass  Client id and unknown field are ignored
+
+Sub-folder 2. List drinks
+
+  GET http://localhost:3000/api/drinks [200 OK, 664 B, 5 ms]
+  Pass  Status is 200 OK
+  Pass  Answer is an array with the new drink
+
+Sub-folder 3. Get the new drink
+
+  GET http://localhost:3000/api/drinks/6 [200 OK, 283 B, 3 ms]
+  Pass  Status is 200 OK
+  Pass  It is the Kingfisher
+
+Sub-folder 4. Replace the drink
+
+  PUT http://localhost:3000/api/drinks/6 [200 OK, 283 B, 22 ms]
+  Pass  Status is 200 OK
+  Pass  Price was updated
+
+Sub-folder 5. Delete the drink
+
+  DELETE http://localhost:3000/api/drinks/6 [204 No Content, 111 B, 18 ms]
+  Pass  Status is 204 No Content
+  Pass  Body is empty
+
+Sub-folder 6. Get the deleted drink (404)
+
+  GET http://localhost:3000/api/drinks/6 [404 Not Found, 247 B, 3 ms]
+  Pass  Status is 404 Not Found
+  Pass  JSON error message
+
+Sub-folder 7. Invalid drink (400)
+
+  POST http://localhost:3000/api/drinks [400 Bad Request, 542 B, 3 ms]
+  Pass  Status is 400 Bad Request
+  Pass  One error per wrong field
+
+Sub-folder 8. Search and filter dishes
+
+  GET http://localhost:3000/api/dishes?search=naan&vegetarian=true [200 OK, 666 B, 5 ms]
+  Pass  Status is 200 OK
+  Pass  Every dish matches both filters
+
+Sub-folder 9. Dish stats
+
+  GET http://localhost:3000/api/dishes/stats [200 OK, 364 B, 5 ms]
+  Pass  Status is 200 OK
+  Pass  Has the summary fields
+
+Folder 3. Protected routes: 401 / 403 / 200
+Sub-folder Change the menu without a token (401)
+
+  POST http://localhost:3000/api/drinks [401 Unauthorized, 261 B, 18 ms]
+  Pass  Status is 401 Unauthorized
+  Pass  JSON error message
+
+Sub-folder Change the menu with a broken token (401)
+
+  POST http://localhost:3000/api/drinks [401 Unauthorized, 261 B, 5 ms]
+  Pass  Status is 401 Unauthorized
+
+Sub-folder Change the menu as a customer (403)
+
+  POST http://localhost:3000/api/drinks [403 Forbidden, 269 B, 5 ms]
+  Pass  Status is 403 Forbidden
+  Pass  JSON error message
+
+Sub-folder List customers without a token (401)
+
+  GET http://localhost:3000/api/customers [401 Unauthorized, 261 B, 4 ms]
+  Pass  Status is 401 Unauthorized
+
+Sub-folder List customers as a customer (403)
+
+  GET http://localhost:3000/api/customers [403 Forbidden, 269 B, 4 ms]
+  Pass  Status is 403 Forbidden
+
+Sub-folder List customers as staff (200)
+
+  GET http://localhost:3000/api/customers [200 OK, 523 B, 5 ms]
+  Pass  Status is 200 OK
+  Pass  An array
+
+Sub-folder Reviews without a token: only published
+
+  GET http://localhost:3000/api/reviews [200 OK, 484 B, 5 ms]
+  Pass  Status is 200 OK
+  Pass  Every review is published
+
+Folder 4. Bookings and the owner rule
+Sub-folder Book without an account (always confirmed)
+
+  POST http://localhost:3000/api/reservations [201 Created, 406 B, 20 ms]
+  Pass  Status is 201 Created
+  Pass  status and userId from the body are ignored
+
+Sub-folder Book as the customer (linked to them)
+
+  POST http://localhost:3000/api/reservations [201 Created, 403 B, 19 ms]
+  Pass  Status is 201 Created
+  Pass  The owner comes from the token
+
+Sub-folder My bookings without a token (401)
+
+  GET http://localhost:3000/api/reservations [401 Unauthorized, 261 B, 3 ms]
+  Pass  Status is 401 Unauthorized
+
+Sub-folder My bookings as the customer: only their own
+
+  GET http://localhost:3000/api/reservations [200 OK, 523 B, 6 ms]
+  Pass  Status is 200 OK
+  Pass  Every booking is theirs, the new one included
+
+Sub-folder Someone else's booking as the customer (403)
+
+  GET http://localhost:3000/api/reservations/5 [403 Forbidden, 277 B, 4 ms]
+  Pass  Status is 403 Forbidden
+
+Sub-folder Change my booking (PATCH)
+
+  PATCH http://localhost:3000/api/reservations/6 [200 OK, 367 B, 21 ms]
+  Pass  Status is 200 OK
+  Pass  Only the fields sent changed
+
+Sub-folder Assign a table as the customer (400)
+
+  PATCH http://localhost:3000/api/reservations/6 [400 Bad Request, 296 B, 4 ms]
+  Pass  Status is 400 Bad Request
+  Pass  Error is on the field tableId
+
+Sub-folder Change someone else's booking (403)
+
+  PATCH http://localhost:3000/api/reservations/5 [403 Forbidden, 277 B, 4 ms]
+  Pass  Status is 403 Forbidden
+
+Sub-folder Cancel my booking
+
+  PATCH http://localhost:3000/api/reservations/6 [200 OK, 367 B, 20 ms]
+  Pass  Status is 200 OK
+  Pass  Now cancelled
+
+Sub-folder Change a cancelled booking (409)
+
+  PATCH http://localhost:3000/api/reservations/6 [409 Conflict, 336 B, 4 ms]
+  Pass  Status is 409 Conflict
+  Pass  Error is on the field status
+
+Sub-folder Delete a cancelled booking as the customer (409)
+
+  DELETE http://localhost:3000/api/reservations/6 [409 Conflict, 336 B, 5 ms]
+  Pass  Status is 409 Conflict
+
+Sub-folder Staff reopen it and assign a table
+
+  PATCH http://localhost:3000/api/reservations/6 [200 OK, 364 B, 20 ms]
+  Pass  Status is 200 OK
+  Pass  Confirmed at table 2
+
+Sub-folder Delete my booking as the customer (204)
+
+  DELETE http://localhost:3000/api/reservations/6 [204 No Content, 111 B, 15 ms]
+  Pass  Status is 204 No Content
+
+Sub-folder Staff delete the other test booking (204)
+
+  DELETE http://localhost:3000/api/reservations/5 [204 No Content, 111 B, 17 ms]
+  Pass  Status is 204 No Content
+
+----------------------------------------------------------------------
+|                         |            executed |             failed |
+--------------------------+---------------------+---------------------
+|              iterations |                   1 |                  0 |
+--------------------------+---------------------+---------------------
+|                requests |                  38 |                  0 |
+--------------------------+---------------------+---------------------
+|            test-scripts |                  38 |                  0 |
+--------------------------+---------------------+---------------------
+|      prerequest-scripts |                   1 |                  0 |
+--------------------------+---------------------+---------------------
+|              assertions |                  69 |                  0 |
+----------------------------------------------------------------------
+| total run duration: 3.9 s                                          |
+----------------------------------------------------------------------
+| total data received: 5.14 KB (approx)                              |
+----------------------------------------------------------------------
+| average response time: 24 ms [min: 3 ms, max: 328 ms, s.d.: 54 ms] |
+----------------------------------------------------------------------
+Postman credentials are required for publishing run details to Postman cloud.
+Please specify it by using the `postman login` command
