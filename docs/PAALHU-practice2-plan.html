@@ -46,7 +46,7 @@
   <tr><td>1</td><td>Setup: libraries, <code>.env</code> / <code>.env.example</code>, database files ignored, start script</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>2</td><td>Part A: SQLite database (migrations, seed, connection, models), controllers switched to models</td><td><span class="tag done">Done</span></td></tr>
   <tr><td>3</td><td>Part B: users, sign-up, login, auth middleware, PATCH on reservations</td><td><span class="tag done">Done</span></td></tr>
-  <tr><td>4</td><td>Part C: React app in <code>client/</code>, then remove <code>public/</code></td><td><span class="tag missing">To do</span></td></tr>
+  <tr><td>4</td><td>Part C: React app in <code>client/</code>, then remove <code>public/</code></td><td><span class="tag done">Done</span></td></tr>
   <tr><td>5</td><td>Part D: AI report <code>AI/ai-report-p2.docx</code></td><td><span class="tag change">Draft started</span></td></tr>
 </table>
 
@@ -70,6 +70,12 @@
   <tr><td>Postman collection extended to 4 folders and 38 requests (login and sign-up, the Practice 1 requests with a staff token, 401/403/200, the owner rule). 38/38 requests and 69/69 assertions, twice in a row; no 500 in the log.</td><td><code>postman/paalhu.postman_collection.json</code></td><td>The "Done when" of Part B is met. The token tests run with one command (Postman CLI).</td></tr>
   <tr><td>README: Authentication section (approach, 401 vs 403, who can do what, owner rule, example), Postman section, design decisions about auth</td><td><code>README.md</code></td><td>The brief asks the README to explain the approach.</td></tr>
   <tr><td>AI report draft: evidence E7–E8, exploration table (the four questions), prompt 2 against the five criteria, iterations 3–5, AI-use rows for auth, a second "error we caught" candidate, new decisions</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Part B is documented while it is fresh.</td></tr>
+  <tr><td><b>Part C finished:</b> React app (Vite) in <code>client/</code> with React Router: home (+ published reviews), menu (server-side filters, <code>/stats</code>), set menu (price from the API, also in the nav), spice guide, booking, login, sign-up, my bookings (change, cancel, delete), staff home and a staff page for each of the 8 resources (tables, customers and reviews are new; table assigned from the reservations list with <code>PATCH</code>)</td><td><code>client/src/</code> (<code>api.js</code>, <code>auth/AuthContext.jsx</code>, <code>hooks/</code>, <code>components/</code>, <code>pages/</code>)</td><td>One app instead of 11 HTML files; visible logged-in state; staff can write again because the pages send the token.</td></tr>
+  <tr><td>New hooks: <code>useReducer</code> in <code>useForm</code> (every form), custom <code>useFetch</code> (loading / error / empty, old answers ignored), <code>useDebouncedValue</code> (menu search)</td><td><code>client/src/hooks/</code></td><td>The brief's "at least one new hook". Report section 3.3.</td></tr>
+  <tr><td><code>GET /api/options</code> (statuses, types, services from the validators); every <code>&lt;select&gt;</code> filled from it or from <code>/api/categories</code></td><td><code>src/controllers/optionsController.js</code>, <code>src/routes/options.js</code></td><td>No list is copied into the front end; a form only offers values the API accepts.</td></tr>
+  <tr><td><code>public/</code> deleted; Express serves <code>client/dist</code> (<code>npm run build</code>) and answers any other page URL with <code>index.html</code>; unknown <code>/api</code> paths still a JSON 404; <code>npm install</code> also installs <code>client/</code></td><td><code>src/app.js</code>, <code>package.json</code></td><td>One server and one URL in production; Vite on port 5173 with a <code>/api</code> proxy while developing.</td></tr>
+  <tr><td>Checked: 48 of 48 scripted browser checks (filters, booking, sign-up, my bookings, 403 page for customers, staff create/edit/delete, table assignment, set-menu price in the nav, expired token, phone width); Postman still 38/38 and 69/69; lint clean</td><td>(run on 6 December)</td><td>The "Done when" of Part C is met.</td></tr>
+  <tr><td>README: run steps with <code>npm run build</code> and <code>npm run dev</code>, front-end section (structure, page × endpoint table, token, hooks), <code>/api/options</code>, design decisions</td><td><code>README.md</code></td><td>The repo runs from the README alone.</td></tr>
   <tr><td>Working draft of the AI report: the four sections, evidence checklist, iteration log, AI-use table, decision log, conclusion notes</td><td><code>AI/ai-report-p2-draft.md</code></td><td>Filled in after every step, so the final report is a conversion and an edit, not a rewrite from memory.</td></tr>
   <tr><td>First evidence screenshots (E3, E4)</td><td><code>AI/evidence/</code></td><td>The brief requires evidence for every claim in the report.</td></tr>
   <tr><td>This plan</td><td><code>docs/PAALHU-practice2-plan.pdf</code></td><td>One shared picture for the three of us of what is done and what is next.</td></tr>
@@ -92,7 +98,9 @@
   <tr><td>JWT in <code>Authorization: Bearer</code>, HS256, 8 h; bcrypt cost 10; the user is loaded from the database on every request (6 Dec)</td><td>Works in React and Postman, no session store, no CSRF; a deleted account is out at once</td></tr>
   <tr><td>Tables, customers and orders: staff only, also for reading. Reviews: anyone reads the published ones, staff write (6 Dec)</td><td>Personal data and internal resources; reviews are moderated</td></tr>
   <tr><td>A non-staff booking is always <code>confirmed</code>; a customer changes or deletes a booking only while it is <code>confirmed</code> (else 409) (6 Dec)</td><td>Nobody creates "seated" bookings from outside; once the restaurant has acted on a booking, staff decide</td></tr>
-  <tr><td><b>Open:</b> where the React app keeps the token (memory or <code>localStorage</code>)</td><td>The AI listed the risks of each (E7). Decide at the start of Part C</td></tr>
+  <tr><td>The token is kept in <code>localStorage</code> (8 h); no <code>dangerouslySetInnerHTML</code> anywhere (6 Dec)</td><td>A reload or a new tab stays logged in; React escapes everything else, so an injected script has no way to read it</td></tr>
+  <tr><td>React Router for the pages; Express serves the built app from <code>client/dist</code> (6 Dec)</td><td>Real URLs that survive reloads; one server in production</td></tr>
+  <tr><td>The chat button is dropped; the chat endpoints stay in the API (6 Dec)</td><td>It was disabled and is out of scope for Practice 2</td></tr>
 </table>
 
 <h2>3. Pending work, in order</h2>
@@ -124,15 +132,16 @@
 </div>
 
 <div class="step">
-<h3>Step 4 · Part C: React front end</h3>
+<h3>Step 4 · Part C: React front end <span class="tag done">Done</span></h3>
 <table>
-  <tr><td>4.1 Setup</td><td><code>npm create vite@latest client -- --template react</code>; proxy <code>/api</code> → <code>localhost:3000</code>; import <code>styles.css</code> in <code>main.jsx</code>.</td></tr>
-  <tr><td>4.2 Base</td><td><code>client/src/api.js</code> (only <code>fetch</code>, sends the token, checks <code>response.ok</code>); <code>AuthContext</code> (user, <code>login()</code>, <code>logout()</code>); Header/Nav, form and table components.</td></tr>
-  <tr><td>4.3 Pages</td><td>Home, menu (server-side filters, <code>/stats</code>), set menu (price from the API, not written in the HTML), spice guide, booking, login, sign-up, my bookings, and staff pages for <b>every</b> resource (customers, tables and reviews are new).</td></tr>
-  <tr><td>4.4 Lists</td><td>Every <code>&lt;select&gt;</code> filled from the API (categories table + an endpoint for the fixed lists such as statuses and types).</td></tr>
-  <tr><td>4.5 New hook</td><td>At least one: custom <code>useFetch</code> (loading / error / empty in one place) or <code>useReducer</code> for the create/edit form.</td></tr>
-  <tr><td>4.6 Clean up</td><td>Loading, error and empty states; 400 messages under their field; hide what the user may not do. Then remove <code>public/</code> and <code>express.static</code>.</td></tr>
-  <tr><td>Open point</td><td>The chat button lives in <code>public/js/chat.js</code>. Removing <code>public/</code> removes it; the chat backend stays as it is. Decide whether to port the button (it is disabled anyway).</td></tr>
+  <tr><td>4.1 Setup</td><td>✔ <code>npm create vite@latest client -- --template react</code>; proxy <code>/api</code> → <code>localhost:3000</code>; import <code>styles.css</code> in <code>main.jsx</code>.</td></tr>
+  <tr><td>4.2 Base</td><td>✔ <code>client/src/api.js</code> (only <code>fetch</code>, sends the token, checks <code>response.ok</code>); <code>AuthContext</code> (user, <code>login()</code>, <code>logout()</code>); Header/Nav, form and table components.</td></tr>
+  <tr><td>4.3 Pages</td><td>✔ Home, menu (server-side filters, <code>/stats</code>), set menu (price from the API, not written in the HTML), spice guide, booking, login, sign-up, my bookings, and staff pages for <b>every</b> resource (customers, tables and reviews are new).</td></tr>
+  <tr><td>4.4 Lists</td><td>✔ Every <code>&lt;select&gt;</code> filled from the API (categories table + an endpoint for the fixed lists such as statuses and types).</td></tr>
+  <tr><td>4.5 New hook</td><td>✔ At least one: custom <code>useFetch</code> (loading / error / empty in one place) or <code>useReducer</code> for the create/edit form.</td></tr>
+  <tr><td>4.6 Clean up</td><td>✔ Loading, error and empty states; 400 messages under their field; hide what the user may not do. Then remove <code>public/</code> and <code>express.static</code>.</td></tr>
+  <tr><td>Open point</td><td>✔ Decided: the chat button is dropped with <code>public/</code>; the chat backend stays as it is.</td></tr>
+  <tr><td>Done when</td><td>✔ Every page works against the database with login; 48/48 browser checks; Postman 38/38; README updated. Left for us: review the diff and commit, screenshots for the report (section 4).</td></tr>
   <tr><td>Improves</td><td>One consistent app instead of 11 HTML files; no duplicated DOM code; visible logged-in state; no hard-coded prices or lists.</td></tr>
 </table>
 </div>
@@ -141,7 +150,7 @@
 <h3>Step 5 · Part D: AI report and delivery</h3>
 <table>
   <tr><td>5.1 Report</td><td>Turn <code>AI/ai-report-p2-draft.md</code> into <code>AI/ai-report-p2.docx</code>: 5–6 pages, our names, four sections, the AI-use table, evidence for every claim. <code>AI/ai-report.docx</code> stays unchanged.</td></tr>
-  <tr><td>5.2 Final check</td><td>Clean clone → <code>npm install</code> → copy <code>.env.example</code> → <code>npm run db:reset</code> → <code>npm start</code> + <code>client</code> dev server → Postman run → everything works. No secret in the history.</td></tr>
+  <tr><td>5.2 Final check</td><td>Clean clone → <code>npm install</code> → copy <code>.env.example</code> → <code>npm run db:reset</code> → <code>npm run build</code> → <code>npm start</code> → Postman run → everything works. No secret in the history.</td></tr>
 </table>
 </div>
 
@@ -151,7 +160,7 @@
   <li>Part A: review the diff and commit it; check the date of E5; decide whether the E5 transcript is enough evidence (there is no share link); cropped screenshots for E6 (the <code>CHECK constraint failed</code> error, the seed-vs-menu comparison, the final test results)</li>
   <li>Each member, after pulling Part A: Node 24 LTS, <code>npm install</code> (<code>npm install --ignore-scripts</code> if <code>better-sqlite3</code> fails to build), then <code>npm run db:reset</code></li>
   <li>Part B: review the diff and commit it; read and be able to explain <code>src/middleware/auth.js</code> and <code>reservationsController.js</code>; cropped screenshot of the Postman CLI summary for E8; decide whether the E7 transcript is enough evidence (as for E5)</li>
-  <li>Before Part C: decide where the React app keeps the token (memory or <code>localStorage</code>; the risks are in report section 3.2)</li>
+  <li>Part C: review the diff and commit it (<code>client/</code> is new, <code>public/</code> is deleted); after pulling, run <code>npm install</code> and <code>npm run build</code>; save the Part C conversation as evidence (E9) and take cropped screenshots of the site (menu filters, my bookings, a staff page); write report section 3.3 (the hooks) and mark the token decision as taken</li>
   <li>Write in the report who led each part and who reviewed the AI's output</li>
   <li>Each member: copy <code>.env.example</code> to <code>.env</code> and set their own <code>JWT_SECRET</code> after pulling</li>
   <li>Be able to explain every line we submit: code we cannot explain counts as code we did not write</li>
